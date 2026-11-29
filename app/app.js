@@ -127,7 +127,7 @@ document.addEventListener('DOMContentLoaded', () => {
             fxEnabled: false, fxMin: 10000, fxType: 'pulse', fxColor: '#FFD700', fxPanel: true, fxObs: true,
             fxStyle: 'arcoiris', // estilo para las donaciones grandes
             // Segunda fuente de OBS: "Destacadas" (las grandes y las de las personas que elijas)
-            featOn: false, featMin: 0, featUsers: [], featDesign: 'same', featClear: true, featStyle: 'arcoiris',
+            featOn: false, featMin: 0, featUsers: [], featDesign: 'same', featClear: true, featSmoke: 2, featStyle: 'arcoiris',
             styles: null, // se llenan con los estilos de fábrica al cargar
             // Rangos de donadores (por lo donado en los últimos N días)
             // Color del monto según cuánto donó
@@ -5394,6 +5394,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!ds.options.length) ds.innerHTML = '<option value="same">Igual que la fuente de siempre</option>' + OBS_DESIGNS.map(d => `<option value="${d.k}">${escapeHTML(d.label)}</option>`).join('');
         ds.value = st.featDesign === 'same' || OBS_DESIGNS.some(d => d.k === st.featDesign) ? st.featDesign : 'same';
         $('cfg-feat-clear').checked = st.featClear !== false;
+        segSet('feat-smoke-seg', String([0, 1, 2, 3].includes(st.featSmoke) ? st.featSmoke : 2), ['0', '1', '2', '3'], '2');
+        $('feat-smoke-row').classList.toggle('fx-dim', st.featClear === false);
         featUsersDraft = (st.featUsers || []).slice();
         renderFeatUsers();
         $('feat-box').classList.toggle('feat-off', !st.featOn);
@@ -5414,6 +5416,7 @@ document.addEventListener('DOMContentLoaded', () => {
             $('feat-users').dispatchEvent(new Event('change', { bubbles: true }));
         });
         $('cfg-feat-on').addEventListener('change', () => $('feat-box').classList.toggle('feat-off', !$('cfg-feat-on').checked));
+        $('cfg-feat-clear').addEventListener('change', () => $('feat-smoke-row').classList.toggle('fx-dim', !$('cfg-feat-clear').checked));
     })();
     // Desde el menú del nombre: agrega o quita a alguien de Destacadas (se guarda en el momento)
     function toggleFeatUser(nick) {
@@ -5494,14 +5497,15 @@ document.addEventListener('DOMContentLoaded', () => {
         st.fxMin = Math.max(0, parseFloat($('cfg-fx-min').value) || 0);
         st.styles = cleanStyles(stylesDraft);
         st.fxStyle = st.styles.some(x => x.id === $('cfg-fx-style').value) ? $('cfg-fx-style').value : '';
-        const featBefore = JSON.stringify([st.featOn, st.featMin, st.featUsers, st.featDesign, st.featClear, st.featStyle]);
+        const featBefore = JSON.stringify([st.featOn, st.featMin, st.featUsers, st.featDesign, st.featClear, st.featSmoke, st.featStyle]);
         st.featOn = $('cfg-feat-on').checked;
         st.featMin = Math.max(0, parseFloat($('cfg-feat-min').value) || 0);
         st.featUsers = featUsersDraft.slice(0, 200);
         st.featDesign = $('cfg-feat-design').value === 'same' || OBS_DESIGNS.some(d => d.k === $('cfg-feat-design').value) ? $('cfg-feat-design').value : 'same';
         st.featClear = $('cfg-feat-clear').checked;
+        st.featSmoke = Math.max(0, Math.min(3, parseInt($('feat-smoke-seg').dataset.v) || 0));
         st.featStyle = st.styles.some(x => x.id === $('cfg-feat-style').value) ? $('cfg-feat-style').value : '';
-        const featChanged = JSON.stringify([st.featOn, st.featMin, st.featUsers, st.featDesign, st.featClear, st.featStyle]) !== featBefore;
+        const featChanged = JSON.stringify([st.featOn, st.featMin, st.featUsers, st.featDesign, st.featClear, st.featSmoke, st.featStyle]) !== featBefore;
         st.fxPanel = $('cfg-fx-panel').checked;
         st.fxObs = $('cfg-fx-obs').checked;
         st.obsLayout = readObsLayoutForm();
@@ -7167,7 +7171,7 @@ document.addEventListener('DOMContentLoaded', () => {
             textColor: lk.obsCustomText || '',
             cardAlpha: (v => v >= 0 && v <= 100 ? v / 100 : null)(cardAlphaDraft != null ? cardAlphaDraft : Number(state.settings.obsCardAlpha)),
             // Cómo se ve la fuente "Destacadas"
-            feat: { design: state.settings.featDesign || 'same', clear: state.settings.featClear !== false },
+            feat: { design: state.settings.featDesign || 'same', clear: state.settings.featClear !== false, smoke: [0, 1, 2, 3].includes(state.settings.featSmoke) ? state.settings.featSmoke : 2 },
             ts: Date.now()
         };
         lastObsStylePayload = payload;

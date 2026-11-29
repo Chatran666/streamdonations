@@ -590,6 +590,15 @@
         :root.feat-clear .obs-alert .obs-nick > span:not(.tfx), :root.feat-clear .obs-alert .obs-msg, :root.feat-clear .obs-alert .obs-sub, :root.feat-clear .obs-alert [data-el="amount"]:not(.tfx) {
             text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 3px #000, 0 0 10px rgba(0, 0, 0, 0.7) !important; }
         :root.feat-clear .obs-msg { background: rgba(0, 0, 0, 0.28) !important; }
+        /* Sombra difuminada detrás de la tarjeta sin fondo (no tiene bordes: se desvanece hacia afuera) */
+        .feat-smoke { display: none; }
+        :root.feat-clear:not([data-smoke="0"]) .obs-alert { isolation: isolate; overflow: visible !important; }
+        :root.feat-clear:not([data-smoke="0"]) .feat-smoke { display: block; position: absolute; inset: 6px 10px; z-index: -1; pointer-events: none;
+            border-radius: 40px; background: rgba(0, 0, 0, var(--smoke-a, 0.5)); filter: blur(var(--smoke-b, 18px)); }
+        :root[data-smoke="1"] { --smoke-a: 0.32; --smoke-b: 16px; }
+        :root[data-smoke="2"] { --smoke-a: 0.5; --smoke-b: 18px; }
+        :root[data-smoke="3"] { --smoke-a: 0.7; --smoke-b: 20px; }
+        :root.feat-clear:not([data-smoke="0"]) .obs-msg { background: transparent !important; }
 
         :root.obs-chroma, :root.obs-chroma body { background: var(--obs-chroma) !important; }
         :root.obs-chroma #obs-bg { display: none !important; }

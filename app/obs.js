@@ -260,7 +260,7 @@
             const accumHTML = (typeof d.accum === 'string' && d.accum && d.accum.length < 30) ? '<span class="obs-accum" data-no-i18n>' + escapeHTML(d.accum) + ' ' + (window.SD_LANG === 'en' ? 'total' : 'acum.') + '</span>' : '';
 
             if (sty.card) alertEl.classList.add('sfx-host');
-            alertEl.innerHTML = ringHTML(sty.card) + '<div class="obs-cb" aria-hidden="true"></div><div class="obs-cc" aria-hidden="true"></div>' + `
+            alertEl.innerHTML = ringHTML(sty.card) + (FEAT_ZONE ? '<span class="feat-smoke" aria-hidden="true"></span>' : '') + '<div class="obs-cb" aria-hidden="true"></div><div class="obs-cc" aria-hidden="true"></div>' + `
                 <div class="obs-header">
                     <div class="obs-donor">
                         <div class="obs-avatar">${avatarHTML}</div>
@@ -710,7 +710,11 @@
 
         function applyStyle(st) {
             if (!st || (st.ts && st.ts < lastStyleTs)) return;
-            if (FEAT_ZONE) document.documentElement.classList.toggle('feat-clear', !!(st.feat && st.feat.clear));
+            if (FEAT_ZONE) {
+                document.documentElement.classList.toggle('feat-clear', !!(st.feat && st.feat.clear));
+                const sm = st.feat && st.feat.clear ? Math.max(0, Math.min(3, parseInt(st.feat.smoke) || 0)) : 0;
+                document.documentElement.dataset.smoke = String(sm);
+            }
             if (FEAT_ZONE && st.feat) {
                 // Destacadas: su diseño y, si se eligió, la tarjeta sin fondo (se ve el juego detrás)
                 st = Object.assign({}, st);
