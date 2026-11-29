@@ -174,6 +174,19 @@
             try { localStorage.setItem('obs_filter_platform', key); localStorage.setItem('obs_sort_old', sortOld ? '1' : '0'); } catch (e) {}
             if (scrollArea) scrollArea.scrollTop = 0;
             applyFilter();
+            // Lo mismo en las otras pantallas: la ventana "Modo OBS" y la fuente por link quedan iguales
+            try {
+                const m = { key: obsFilter, old: sortOld };
+                if (WS_MODE) wsToPanel(Object.assign({ type: 'FILTER' }, m));
+                else if (window.opener) window.opener.postMessage(Object.assign({ type: 'OBS_FILTER' }, m), '*');
+            } catch (e) {}
+        }
+        // Filtro que eligieron en otra pantalla (se aplica tal cual, sin volver a avisar)
+        function applyRemoteFilter(key, old) {
+            if (!FILTER_OPTS.some(o => o.key === key)) return;
+            obsFilter = key; sortOld = old === true;
+            try { localStorage.setItem('obs_filter_platform', key); localStorage.setItem('obs_sort_old', sortOld ? '1' : '0'); } catch (e) {}
+            applyFilter();
         }
 
         let currentActive = 'all';
@@ -493,6 +506,8 @@
                 renderAlert(e.data.data);
             } else if (e.data && e.data.type === 'DISMISS_ALERT') {
                 dismissAlert(e.data.id);
+            } else if (e.data && e.data.type === 'SET_FILTER' && !PREVIEW && !FEAT_ZONE) {
+                applyRemoteFilter(e.data.key, e.data.old);
             } else if (PREVIEW && e.data && e.data.type === 'PREVIEW_EXIT') {
                 // Vista previa: muestra cómo se va el ejemplo y lo vuelve a poner
                 const el = document.querySelector('.obs-alert');

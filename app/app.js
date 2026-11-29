@@ -2871,6 +2871,8 @@ document.addEventListener('DOMContentLoaded', () => {
             applyTextScales();
             console.log("📺 Ventana de Modo OBS conectada y sincronizada.");
             syncUnreadToOverlay();
+        } else if (event.data && event.data.type === 'OBS_FILTER') {
+            shareObsFilter(event.data, 'window');
         } else if (event.data && event.data.type === 'MARK_READ') {
             if (event.data.id === 'all') {
                 state.donations.forEach(d => { d.isRead = true; });
@@ -8084,6 +8086,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (wsGoal) obsWsSend({ type: 'GOAL_UPDATE', data: wsGoal }, only);
         state.donations.filter(d => !d.isRead && (!belowMin(d, state.settings.obsMinAmount) || isFeatured(d))).reverse()
             .forEach(d => obsWsSend({ type: 'NEW_DONATION', data: Object.assign(overlayPayload(d), belowMin(d, state.settings.obsMinAmount) ? { featOnly: true } : {}) }, only));
+        if (obsFilterShared) obsWsSend(Object.assign({ type: 'SET_FILTER' }, obsFilterShared), only);
     }
     function obsWsClose() {
         clearTimeout(obsWs.retry); obsWs.retry = null;
@@ -8143,6 +8146,19 @@ document.addEventListener('DOMContentLoaded', () => {
             if (via === 'obs') obsWs.sentIcons = new Set(); else sdRelay.sentIcons = new Set();
             obsWsSyncAll(via);
         } else if (msg.type === 'MARK_READ' && typeof msg.id === 'string') markReadFromObs(msg.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) || 'x');
+        else if (msg.type === 'FILTER') shareObsFilter(msg, 'link');
+    }
+    // Filtro de plataforma y orden de OBS: el que se elige en una pantalla (ventana "Modo OBS" o fuente por link) vale para todas
+    var obsFilterShared = null;
+    try { const f = JSON.parse(localStorage.getItem('sd_obs_filter') || 'null'); if (f && typeof f.key === 'string') obsFilterShared = f; } catch (e) {}
+    function shareObsFilter(m, from) {
+        const key = ['all', 'ceneka', 'youtube', 'twitch', 'kick'].includes(m && m.key) ? m.key : null;
+        if (!key) return;
+        obsFilterShared = { key, old: m.old === true };
+        try { localStorage.setItem('sd_obs_filter', JSON.stringify(obsFilterShared)); } catch (e) {}
+        const out = Object.assign({ type: 'SET_FILTER' }, obsFilterShared);
+        obsWsSend(out);
+        if (from !== 'window' && state.overlayWindow && !state.overlayWindow.closed) { try { state.overlayWindow.postMessage(out, '*'); } catch (e) {} }
     }
     function obsSourceUrl(feat) {
         const z = feat ? '&zona=destacadas' : '';
