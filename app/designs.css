@@ -516,6 +516,12 @@ html:root.cd-bd .obs-alert.obs-ack, html:root.cd-bd .obs-alert.obs-acked { --ack
 @media (prefers-reduced-motion: reduce) { .obs-alert.obs-ack .obs-btn-dismiss { animation: none !important; } }
 
 /* "Replicar en OBS": la donación que estás leyendo en el panel, al 100 %; el resto atenuado */
-:root.mf-on .obs-alert { transition: opacity .25s ease; }
-:root.mf-on .obs-alert:not(.mf-focus):not([data-leaving]) { opacity: 0.4; }
+:root.mf-on .obs-alert { transition: opacity .25s ease, filter .25s ease, scale .3s cubic-bezier(.2, 1.3, .4, 1); }
+:root.mf-on.hl-dim .obs-alert:not(.mf-focus):not([data-leaving]) { opacity: 0.4; }
 :root.mf-on .obs-alert.mf-focus { opacity: 1; }
+:root.mf-on[data-hl-blur="1"] .obs-alert:not(.mf-focus):not([data-leaving]) { filter: blur(1px); }
+:root.mf-on[data-hl-blur="2"] .obs-alert:not(.mf-focus):not([data-leaving]) { filter: blur(2px); }
+:root.mf-on[data-hl-blur="3"] .obs-alert:not(.mf-focus):not([data-leaving]) { filter: blur(3.5px); }
+/* Agrandar: la tarjeta crece desde el centro; los costados de la lista dejan el lugar justo para que no se corte */
+:root[data-hl-grow="8"] #alerts-container, :root[data-hl-grow="14"] #alerts-container, :root[data-hl-grow="20"] #alerts-container { padding-top: 10px; box-sizing: border-box; }
+:root.mf-on .obs-alert.mf-focus { scale: var(--hl-grow, 1); z-index: 3; position: relative; }

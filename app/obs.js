@@ -543,6 +543,18 @@
                 if (STEP && STEP_DIM) { if (el && !el.dataset.leaving) { stepAuto = false; stepFocus(el); } else { stepAuto = true; stepEnsure(); } }
             } else if (e.data && e.data.type === 'SET_FILTER' && !PREVIEW && !FEAT_ZONE) {
                 applyRemoteFilter(e.data.key, e.data.old, e.data.lock, e.data.sort, e.data.min);
+            } else if (PREVIEW && e.data && e.data.type === 'PREVIEW_HL') {
+                // Vista previa del destacado: se suman dos tarjetas de ejemplo y se destaca la del medio un momento
+                const ex = Array.from(container.querySelectorAll('.obs-alert'));
+                if (ex.length && lastPreviewData) {
+                    container.querySelectorAll('.hl-demo').forEach(x => x.remove());
+                    const base = ex[0];
+                    const a = base.cloneNode(true), b2 = base.cloneNode(true);
+                    [a, b2].forEach(x => { x.classList.add('hl-demo'); x.removeAttribute('data-alert-id'); x.style.animation = 'none'; });
+                    container.appendChild(a); container.appendChild(b2);
+                    mirrorFocusSet(a);
+                    clearTimeout(window.__hlT); window.__hlT = setTimeout(() => { mirrorFocusSet(null); container.querySelectorAll('.hl-demo').forEach(x => x.remove()); }, 2600);
+                }
             } else if (PREVIEW && e.data && e.data.type === 'PREVIEW_EXIT') {
                 // Vista previa: muestra cómo se va el ejemplo y lo vuelve a poner
                 const el = document.querySelector('.obs-alert');
@@ -805,6 +817,15 @@
             lastStyleTs = st.ts || Date.now();
             applyCd(st.cd);
             ACK = ['design', 'platform', 'white', 'off'].includes(st.ack) ? st.ack : 'off';
+            {   // Cómo se destaca la que leés: opacar, difuminar y agrandar (con margen a los costados para que no se corte)
+                const h = st.hl || {}, r = document.documentElement;
+                const blur = Math.max(0, Math.min(3, parseInt(h.blur) || 0)), grow = [8, 14, 20].includes(parseInt(h.grow)) ? parseInt(h.grow) : 0;
+                r.classList.toggle('hl-dim', h.dim !== false || (LITE && blur > 0));
+                r.dataset.hlBlur = LITE ? '0' : String(blur);
+                r.dataset.hlGrow = String(grow);
+                r.style.setProperty('--hl-grow', String(1 + grow / 100));
+                HL_GROW = grow; hlRoom();
+            }
             document.documentElement.classList.toggle('show-btn', st.showBtn === true);
             document.documentElement.dataset.ack = ACK;
             const sc = Math.min(2.5, Math.max(0.7, parseFloat(st.scale) || 1));
@@ -1015,6 +1036,16 @@
         }
 
         // ---- "Replicar en OBS": la que estás leyendo en el panel queda destacada y el resto atenuado ----
+        // Lugar a los costados para que la agrandada no se corte (solo lo que falte: si ya sobra espacio, nada)
+        let HL_GROW = 0;
+        function hlRoom() {
+            container.style.paddingLeft = container.style.paddingRight = '';
+            if (!HL_GROW) return;
+            const P = (container.parentElement || document.body).clientWidth, B = container.getBoundingClientRect().width, g = 1 + HL_GROW / 100;
+            const p = Math.ceil(Math.max(0, (B * (g - 1) - (P - B)) / (2 * g)) + 2);
+            if (p > 2) container.style.paddingLeft = container.style.paddingRight = p + 'px';
+        }
+        window.addEventListener('resize', () => { if (HL_GROW) hlRoom(); });
         function mirrorFocusSet(el) {
             container.querySelectorAll('.obs-alert.mf-focus').forEach(x => { if (x !== el) x.classList.remove('mf-focus'); });
             document.documentElement.classList.toggle('mf-on', !!el);

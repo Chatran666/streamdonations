@@ -1409,6 +1409,14 @@
                             <div><strong>Ícono de "leído"</strong><small>El que se toca para marcar una donación como leída, en el panel y en OBS. Si dejás el mouse encima, dice "Marcar leída".</small></div>
                             <div class="seg" id="readicon-seg"><button type="button" data-v="check"><i class="fa-solid fa-check"></i> Tilde</button><button type="button" data-v="eye"><svg class="seg-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg> Ojo</button></div>
                         </div>
+                        <div class="setting-row adv hl-row">
+                            <div><strong>Cómo se destaca la que estás leyendo</strong><small>Con "Replicar en OBS": la que abrís en el panel o la que lee "Leer siguiente". Se pueden combinar.</small></div>
+                            <div class="hl-ctrls">
+                                <label class="inline-check"><input type="checkbox" id="cfg-hl-dim"> Opacar el resto</label>
+                                <div class="hl-line"><span>Difuminar el resto</span><div class="seg" id="hl-blur-seg" data-v="0"><button type="button" data-v="0">Nada</button><button type="button" data-v="1">Suave</button><button type="button" data-v="2">Medio</button><button type="button" data-v="3">Fuerte</button></div></div>
+                                <div class="hl-line"><span>Agrandar la que leés</span><div class="seg" id="hl-grow-seg" data-v="0"><button type="button" data-v="0">Nada</button><button type="button" data-v="8">Poco</button><button type="button" data-v="14">Medio</button><button type="button" data-v="20">Mucho</button></div></div>
+                            </div>
+                        </div>
                         <label class="setting-row toggle-row adv">
                             <div><strong>Leer de a una con la rueda del mouse</strong><small>Para usar la ventana "Modo OBS" con el mouse. Si leés desde el panel no hace falta: con "Replicar en OBS" prendido, la que abrís ya se destaca sola. En la ventana "Modo OBS": cada paso de la rueda salta justo a la donación siguiente o anterior, sin quedar a mitad de una tarjeta. Subí del todo para volver a ver la lista normal.</small></div>
                             <span class="toggle-switch"><input type="checkbox" id="cfg-obs-step"><span class="toggle-slider"></span></span>

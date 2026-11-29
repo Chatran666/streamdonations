@@ -126,7 +126,8 @@ document.addEventListener('DOMContentLoaded', () => {
             bigSoundFileName: '',
             // Efecto visual para donaciones grandes
             fxEnabled: false, fxMin: 10000, fxType: 'pulse', fxColor: '#FFD700', fxPanel: true, fxObs: true,
-            obsMirror: false, // "Replicar en OBS": el filtro de plataforma y el orden del panel también en OBS
+            obsMirror: false,
+            obsHlDim: true, obsHlBlur: 0, obsHlGrow: 0, // cómo se destaca la que leés (Replicar en OBS): opacar el resto, difuminarlo (0-3) y agrandarla (0, 8, 14, 20 %) // "Replicar en OBS": el filtro de plataforma y el orden del panel también en OBS
             fxStyle: 'arcoiris', // estilo para las donaciones grandes
             // Segunda fuente de OBS: "Destacadas" (las grandes y las de las personas que elijas)
             featOn: false, featMin: 0, featUsers: [], featMails: [], // featMails: [{ h: huella del mail, n: nombre para mostrar }] (Ceneka) featDesign: 'same', featClear: true, featSmoke: 2, featStyle: 'arcoiris',
@@ -5229,6 +5230,9 @@ document.addEventListener('DOMContentLoaded', () => {
         setExitChoice(st.obsExit || 'fade');
         segSet('ack-seg', ['design', 'platform', 'white', 'off'].includes(st.obsAck) ? st.obsAck : 'off', ['design', 'platform', 'white', 'off'], 'off');
         $('cfg-obs-showbtn').checked = st.obsShowBtn === true;
+        $('cfg-hl-dim').checked = st.obsHlDim !== false;
+        segSet('hl-blur-seg', String([0, 1, 2, 3].includes(st.obsHlBlur) ? st.obsHlBlur : 0), ['0', '1', '2', '3'], '0');
+        segSet('hl-grow-seg', String([0, 8, 14, 20].includes(st.obsHlGrow) ? st.obsHlGrow : 0), ['0', '8', '14', '20'], '0');
         load29Form(st);
         segSet('stats-mode-seg', st.statsMode, ['normal', 'compact', 'hidden'], 'normal');
         $('cfg-stats-size').value = Math.min(150, Math.max(70, Number(st.statsSize) || 100));
@@ -5510,6 +5514,9 @@ document.addEventListener('DOMContentLoaded', () => {
         st.obsExit = EXIT_TYPES.includes($('exit-seg').dataset.v) ? $('exit-seg').dataset.v : 'fade';
         st.obsAck = ['design', 'platform', 'white', 'off'].includes($('ack-seg').dataset.v) ? $('ack-seg').dataset.v : 'off';
         st.obsShowBtn = $('cfg-obs-showbtn').checked;
+        st.obsHlDim = $('cfg-hl-dim').checked;
+        st.obsHlBlur = Math.max(0, Math.min(3, parseInt($('hl-blur-seg').dataset.v) || 0));
+        st.obsHlGrow = [0, 8, 14, 20].includes(parseInt($('hl-grow-seg').dataset.v)) ? parseInt($('hl-grow-seg').dataset.v) : 0;
         save29Form(st);
         st.statsMode = $('stats-mode-seg').dataset.v || 'normal'; st.statsSize = Number($('cfg-stats-size').value) || 100;
         applyStatsLook(); updateStats();
@@ -7470,6 +7477,8 @@ document.addEventListener('DOMContentLoaded', () => {
             themeOwn: !!(lk.obsTheme && lk.obsTheme !== 'same'),
             lite: !els.modalSettings.classList.contains('hidden') && $('cfg-lite') ? $('cfg-lite').checked : !!state.settings.lite,
             exitFx: !els.modalSettings.classList.contains('hidden') && $('exit-seg').dataset.v ? $('exit-seg').dataset.v : (state.settings.obsExit || 'fade'),
+            hl: (() => { const open = !els.modalSettings.classList.contains('hidden'); const st = state.settings;
+                return { dim: open ? $('cfg-hl-dim').checked : st.obsHlDim !== false, blur: Math.max(0, Math.min(3, parseInt(open ? $('hl-blur-seg').dataset.v : st.obsHlBlur) || 0)), grow: [0, 8, 14, 20].includes(parseInt(open ? $('hl-grow-seg').dataset.v : st.obsHlGrow)) ? parseInt(open ? $('hl-grow-seg').dataset.v : st.obsHlGrow) : 0 }; })(),
             ack: !els.modalSettings.classList.contains('hidden') && $('ack-seg').dataset.v ? $('ack-seg').dataset.v : (state.settings.obsAck || 'off'),
             showBtn: !els.modalSettings.classList.contains('hidden') ? $('cfg-obs-showbtn').checked : state.settings.obsShowBtn === true,
             ...style29(),
@@ -8798,6 +8807,19 @@ document.addEventListener('DOMContentLoaded', () => {
     ['cfg-obs-step', 'cfg-obs-step-dim', 'cfg-card-corner', 'cfg-card-bg', 'cfg-obs-gap-auto'].forEach(id => $(id).addEventListener('change', changed29));
     // Botoneras simples: sombra difuminada (marcan cambios sin guardar) y las del editor de diseños (se ven al instante)
     $('cfg-obs-showbtn').addEventListener('change', () => { setSettingsDirty(true); sendObsStyle(); });
+    // Cómo se destaca la que leés: se ve en la vista previa (la segunda tarjeta de ejemplo queda destacada un momento)
+    function hlPreview() {
+        setSettingsDirty(true); sendObsStyle();
+        if (dzSide !== 'obs') setDzSide('obs');
+        const w = $('design-preview') && $('design-preview').contentWindow;
+        setTimeout(() => { try { w.postMessage({ type: 'PREVIEW_HL' }, '*'); } catch (e) {} }, 150);
+    }
+    $('cfg-hl-dim').addEventListener('change', hlPreview);
+    ['hl-blur-seg', 'hl-grow-seg'].forEach(id => $(id).addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-v]'); if (!b) return;
+        segSet(id, b.dataset.v, Array.from($(id).querySelectorAll('button')).map(x => x.dataset.v), b.dataset.v);
+        hlPreview();
+    }));
     $('ack-seg').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-v]'); if (!b) return;
         segSet('ack-seg', b.dataset.v, ['design', 'platform', 'white', 'off'], 'off');

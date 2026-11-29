@@ -3599,3 +3599,8 @@ html:root.cd-ms.cd-ms .donation-card .card-message { zoom: var(--cd-ms); }
 @keyframes mpPulse { 50% { box-shadow: 0 0 0 5px rgba(74, 222, 128, .1), 0 0 4px #4ADE80; } }
 @media (prefers-reduced-motion: reduce) { .mirror-pill.on .mp-dot { animation: none; } }
 :root[data-mode="light"] .mirror-pill:not(.on) { color: #374151; background: rgba(0,0,0,.04); }
+
+.hl-row { align-items: flex-start; }
+.hl-ctrls { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+.hl-line { display: flex; align-items: center; gap: 10px; }
+.hl-line > span { font-size: .85rem; opacity: .8; white-space: nowrap; }
