@@ -1299,6 +1299,7 @@ window.SD_I18N_EN = {
     'Media': 'Medium',
     'Fuerte': 'Strong',
     'Sombra difuminada': 'Soft shadow',
+    'Cuando el fondo está en 30% o menos: un oscurecido suave, sin bordes, para que el texto se lea sobre cualquier juego.': 'When the background is at 30% or less: a soft, edgeless darkening so the text reads over any game.',
     'Modo experto': 'Expert mode', 'Muestra todas las opciones (filtros, destacar, transparencias, efectos…)': 'Shows every option (filters, highlight, transparency, effects…)',
     'Tenés ajustes avanzados funcionando:': 'You have advanced settings running:', 'Siguen activos aunque no se vean.': 'They stay on even if hidden.', 'Ver todo': 'Show all',
     'Primeros pasos': 'First steps', 'Tres pasos y queda lista para tu directo.': 'Three steps and it is ready for your stream.',

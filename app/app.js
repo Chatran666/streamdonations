@@ -139,6 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
             obsTextShadow: true, // sombra suave en las letras en modo transparente real
             obsDesign: 'tarjeta', // forma de las donaciones en OBS (Tarjeta, Barra, Burbuja…)
             obsAccum: 'off', // chip con lo que donó cada uno: off | session (este directo) | today | 30
+            obsSmoke: 2, // sombra difuminada detrás de cada donación cuando el fondo está en 30% o menos (0 = nada)
             obsCardAlpha: -1, // fondo detrás de cada donación: -1 automático (según el diseño) o 0…100
             panelDesign: 'tarjeta', // diseño de las donaciones en el panel ('same' = igual que OBS)
             panelCardColor: '', panelCardText: '', panelCardAlpha: -1, // colores de la tarjeta en el panel ('' / -1 = automático)
@@ -5133,6 +5134,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('cfg-obs-accum').value = ['session', 'today', '30'].includes(st.obsAccum) ? st.obsAccum : 'off';
         { const ca = Number(st.obsCardAlpha); const auto = !(ca >= 0 && ca <= 100);
           $('cfg-obs-card-auto').checked = auto; $('cfg-obs-card-alpha').value = auto ? 90 : ca;
+          segSet('obs-smoke-seg', String([0, 1, 2, 3].includes(st.obsSmoke) ? st.obsSmoke : 2), ['0', '1', '2', '3'], '2');
           $('lbl-obs-card-alpha').textContent = auto ? 'Auto' : ca + '%'; }
         renderDesignPicker();
         renderPanelDesignSelect(st.panelDesign || 'tarjeta');
@@ -5515,6 +5517,7 @@ document.addEventListener('DOMContentLoaded', () => {
         st.panelDesign = $('cfg-panel-design').value || 'tarjeta';
         st.panelFx = $('cfg-panel-fx').checked;
         { const f = panelCardForm(); st.panelCardColor = f.color; st.panelCardText = f.text; st.panelCardAlpha = f.alpha >= 0 && f.alpha <= 100 ? f.alpha : -1; }
+        st.obsSmoke = Math.max(0, Math.min(3, parseInt($('obs-smoke-seg').dataset.v) || 0));
         st.obsCardAlpha = $('cfg-obs-card-auto').checked ? -1 : Math.min(100, Math.max(0, parseInt($('cfg-obs-card-alpha').value, 10) || 0));
         cardAlphaDraft = null;
         obsDesignDraft = null;
@@ -7170,6 +7173,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cardColor: lk.obsCardColor || '',
             textColor: lk.obsCustomText || '',
             cardAlpha: (v => v >= 0 && v <= 100 ? v / 100 : null)(cardAlphaDraft != null ? cardAlphaDraft : Number(state.settings.obsCardAlpha)),
+            smoke: [0, 1, 2, 3].includes(state.settings.obsSmoke) ? state.settings.obsSmoke : 2,
             // Cómo se ve la fuente "Destacadas"
             feat: { design: state.settings.featDesign || 'same', clear: state.settings.featClear !== false, smoke: [0, 1, 2, 3].includes(state.settings.featSmoke) ? state.settings.featSmoke : 2 },
             ts: Date.now()

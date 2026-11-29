@@ -260,7 +260,7 @@
             const accumHTML = (typeof d.accum === 'string' && d.accum && d.accum.length < 30) ? '<span class="obs-accum" data-no-i18n>' + escapeHTML(d.accum) + ' ' + (window.SD_LANG === 'en' ? 'total' : 'acum.') + '</span>' : '';
 
             if (sty.card) alertEl.classList.add('sfx-host');
-            alertEl.innerHTML = ringHTML(sty.card) + (FEAT_ZONE ? '<span class="feat-smoke" aria-hidden="true"></span>' : '') + '<div class="obs-cb" aria-hidden="true"></div><div class="obs-cc" aria-hidden="true"></div>' + `
+            alertEl.innerHTML = ringHTML(sty.card) + '<span class="feat-smoke" aria-hidden="true"></span>' + '<div class="obs-cb" aria-hidden="true"></div><div class="obs-cc" aria-hidden="true"></div>' + `
                 <div class="obs-header">
                     <div class="obs-donor">
                         <div class="obs-avatar">${avatarHTML}</div>
@@ -710,10 +710,16 @@
 
         function applyStyle(st) {
             if (!st || (st.ts && st.ts < lastStyleTs)) return;
-            if (FEAT_ZONE) {
-                document.documentElement.classList.toggle('feat-clear', !!(st.feat && st.feat.clear));
-                const sm = st.feat && st.feat.clear ? Math.max(0, Math.min(3, parseInt(st.feat.smoke) || 0)) : 0;
+            {
+                // Sombra difuminada detrás de la tarjeta: en Destacadas sin fondo, o en la de siempre con el fondo bajo (30% o menos)
+                const lvl = v => Math.max(0, Math.min(3, parseInt(v) || 0));
+                let sm = 0;
+                if (FEAT_ZONE) {
+                    document.documentElement.classList.toggle('feat-clear', !!(st.feat && st.feat.clear));
+                    sm = st.feat && st.feat.clear ? lvl(st.feat.smoke) : 0;
+                } else if (st.cardAlpha !== null && st.cardAlpha !== undefined && st.cardAlpha <= 0.3) sm = lvl(st.smoke);
                 document.documentElement.dataset.smoke = String(sm);
+                document.documentElement.classList.toggle('smoke-on', sm > 0);
             }
             if (FEAT_ZONE && st.feat) {
                 // Destacadas: su diseño y, si se eligió, la tarjeta sin fondo (se ve el juego detrás)
