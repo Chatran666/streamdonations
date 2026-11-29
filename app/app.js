@@ -2629,6 +2629,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.openFocusModal = function(id) {
         const item = state.donations.find(d => d.id === id);
         if (!item) return;
+        mirrorFocus(item.isRead && item.id !== heldReadId ? null : item.id);
 
         state.activeFocusId = id;
 
@@ -2686,6 +2687,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.closeFocusModal = function() {
         els.modalFocus.classList.add('hidden');
         state.activeFocusId = null;
+        mirrorFocus(null);
     };
 
     els.btnCloseFocus.addEventListener('click', window.closeFocusModal);
@@ -2807,8 +2809,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (item) {
             item.isRead = !item.isRead;
             if (item.isRead) {
+                if (heldReadId === id) heldReadId = null;
                 dismissOverlayAlert(id);
-            }
+            } else pushToOverlay(item); // restaurada: vuelve a aparecer en OBS
             saveDonationsToStorage();
             render();
             showToast(item.isRead ? 'Chat marcado como leído' : 'Chat restaurado a pendientes', 'info');
@@ -4491,7 +4494,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const item = state.donations.find(d => d.id === id);
         if (item) {
             item.isRead = !item.isRead;
-            if (item.isRead) dismissOverlayAlert(id);
+            if (item.isRead) dismissOverlayAlert(id); else pushToOverlay(item);
             saveDonationsToStorage();
             render();
             renderDbList();
@@ -4887,6 +4890,22 @@ document.addEventListener('DOMContentLoaded', () => {
             .sort((a, b) => a.timestamp - b.timestamp)[0];
     }
 
+    // ---- "Replicar en OBS": qué donación estás viendo en el panel ----
+    function mirrorFocus(id) {
+        if (!state.settings.obsMirror) return;
+        const msg = { type: 'FOCUS_ALERT', id: id || null };
+        obsWsSend(msg);
+        if (state.overlayWindow && !state.overlayWindow.closed) { try { state.overlayWindow.postMessage(msg, '*'); } catch (e) {} }
+    }
+    let heldReadId = null, heldTimer = null;
+    function releaseHeld() { clearInterval(heldTimer); heldTimer = null; if (heldReadId) { const id = heldReadId; heldReadId = null; dismissOverlayAlert(id); } }
+    function holdUntilSpoken(id) {
+        releaseHeld();
+        heldReadId = id;
+        const start = Date.now();
+        heldTimer = setInterval(() => { if (Date.now() - start > 1200 && (!ttsBusy() || Date.now() - start > 90000)) releaseHeld(); }, 300);
+    }
+
     function readNext() {
         initAudioContext();
         const d = nextPending();
@@ -4896,7 +4915,8 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         d.isRead = true;
-        dismissOverlayAlert(d.id);
+        // Con "Replicar en OBS": se queda en OBS destacada mientras la voz la lee, y se va al terminar
+        if (state.settings.obsMirror) holdUntilSpoken(d.id); else dismissOverlayAlert(d.id);
         saveDonationsToStorage();
         render();
         state.lastReadId = d.id;

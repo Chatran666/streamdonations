@@ -303,7 +303,13 @@
             // Si estás leyendo más abajo, la pantalla NO salta arriba: se mantiene donde estabas
             const reading = scrollArea && scrollArea.scrollTop > 30;
             const prevHeight = scrollArea ? scrollArea.scrollHeight : 0;
-            container.prepend(alertEl);
+            // En su lugar por fecha (una restaurada a pendientes no queda arriba de las más nuevas)
+            const ts = Number(d.timestamp) || 0;
+            if (ts) alertEl.dataset.ts = String(ts);
+            const older = ts ? Array.from(container.children).find(x => x.classList.contains('obs-alert') && Number(x.dataset.ts || 0) && Number(x.dataset.ts) < ts) : null;
+            const newest = Array.from(container.children).find(x => x.classList.contains('obs-alert'));
+            if (ts && newest && Number(newest.dataset.ts || 0) > ts) { if (older) container.insertBefore(alertEl, older); else container.appendChild(alertEl); }
+            else container.prepend(alertEl);
             updateAlertCounter();
             if (reading) {
                 scrollArea.scrollTop += scrollArea.scrollHeight - prevHeight;
@@ -516,6 +522,10 @@
                 renderAlert(e.data.data);
             } else if (e.data && e.data.type === 'DISMISS_ALERT') {
                 dismissAlert(e.data.id);
+            } else if (e.data && e.data.type === 'FOCUS_ALERT' && !PREVIEW && !FEAT_ZONE) {
+                // "Replicar en OBS": la que estás viendo en el panel queda al 100 % y el resto atenuado
+                const el = e.data.id ? container.querySelector('[data-alert-id="' + String(e.data.id).replace(/[^A-Za-z0-9_.-]/g, '') + '"]') : null;
+                if (STEP && STEP_DIM) { if (el && !el.dataset.leaving) { stepAuto = false; stepFocus(el); } else { stepAuto = true; stepEnsure(); } }
             } else if (e.data && e.data.type === 'SET_FILTER' && !PREVIEW && !FEAT_ZONE) {
                 applyRemoteFilter(e.data.key, e.data.old, e.data.lock);
             } else if (PREVIEW && e.data && e.data.type === 'PREVIEW_EXIT') {
