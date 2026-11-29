@@ -164,7 +164,7 @@
     background: linear-gradient(315deg, transparent 50%, #FFF4C7 50%, #C9A43A 100%); box-shadow: -2px -2px 3px rgba(0, 0, 0, 0.25); }
 :root[data-design="zocalo"] .obs-amount.has-amt-color { color: var(--amt-color) !important; }
 :root[data-design="zocalo"] .obs-tag { position: absolute; z-index: 4; right: 8px; top: 8px; }
-:root:not(.feat-zone)[data-design="zocalo"] .obs-tag { right: 40px; }
+:root:not(.obs-ws)[data-design="zocalo"] .obs-tag, :root.obs-ws.show-btn:not(.feat-zone)[data-design="zocalo"] .obs-tag { right: 40px; }
 :root[data-design="zocalo"] .obs-btn-dismiss { position: absolute; z-index: 4; right: 6px; top: 2px; width: 26px; height: 26px; }
 :root[data-design="zocalo"] .obs-sub { display: none; }
 :root[data-design="zocalo"] .obs-accum, :root[data-design="zocalo"] .obs-nick > :not(span:first-child) { text-shadow: none; }

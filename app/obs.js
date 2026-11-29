@@ -734,7 +734,7 @@
         }
 
         // Diseño propio: letras, colores, borde y esquinas (clases + variables en la página)
-        let ACK = 'design'; // efecto al marcar leída: design (color del diseño), platform, white u off
+        let ACK = 'off'; // efecto al marcar leída: design (color del diseño), platform, white u off
         function applyCd(q) {
             q = q && typeof q === 'object' ? q : {};
             const el = document.documentElement;
@@ -779,7 +779,8 @@
             }
             lastStyleTs = st.ts || Date.now();
             applyCd(st.cd);
-            ACK = ['design', 'platform', 'white', 'off'].includes(st.ack) ? st.ack : 'design';
+            ACK = ['design', 'platform', 'white', 'off'].includes(st.ack) ? st.ack : 'off';
+            document.documentElement.classList.toggle('show-btn', st.showBtn === true);
             document.documentElement.dataset.ack = ACK;
             const sc = Math.min(2.5, Math.max(0.7, parseFloat(st.scale) || 1));
             const fb = !PREVIEW && st.filterBar !== false; // también en la fuente por link: el público ve lo mismo que filtrás vos
