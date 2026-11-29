@@ -168,7 +168,7 @@
 
         // Un clic elige la red (más nuevas primero); otro clic en la misma invierte el orden
         function setFilter(key) {
-            filterLock = false;
+            filterLock = false; amtSort = '';
             if (key === currentActive) sortOld = !sortOld;
             else sortOld = false;
             obsFilter = key;
@@ -184,9 +184,12 @@
         }
         // Filtro que eligieron en otra pantalla (se aplica tal cual, sin volver a avisar)
         let filterLock = false; // lo eligió el panel con "Replicar en OBS": se mantiene aunque no haya de esa plataforma
-        function applyRemoteFilter(key, old, lock) {
+        let amtSort = '', minVal = 0; // "Replicar en OBS": orden por monto (highest/lowest) y monto mínimo del panel
+        function applyRemoteFilter(key, old, lock, sort, min) {
             if (!FILTER_OPTS.some(o => o.key === key)) return;
             obsFilter = key; sortOld = old === true; filterLock = lock === true && key !== 'all';
+            amtSort = sort === 'highest' || sort === 'lowest' ? sort : '';
+            minVal = Math.max(0, parseFloat(min) || 0);
             try { localStorage.setItem('obs_filter_platform', key); localStorage.setItem('obs_sort_old', sortOld ? '1' : '0'); } catch (e) {}
             applyFilter();
         }
@@ -207,10 +210,17 @@
                 active = 'all';
                 if (alerts.length) { obsFilter = 'all'; try { localStorage.setItem('obs_filter_platform', 'all'); } catch (e) {} }
             }
-            alerts.forEach(a => a.classList.toggle('filtered-out', active !== 'all' && (a.dataset.platform || 'ceneka') !== active));
+            alerts.forEach(a => a.classList.toggle('filtered-out', (active !== 'all' && (a.dataset.platform || 'ceneka') !== active) || (minVal > 0 && a.dataset.val !== undefined && a.dataset.val !== '' && Number(a.dataset.val) < minVal)));
             currentActive = active;
-            container.style.flexDirection = sortOld ? 'column-reverse' : 'column';
-            const arrow = sortOld ? '<span class="sort-arrow" title="Más antiguas primero">▲</span>' : '<span class="sort-arrow" title="Más nuevas primero">▼</span>';
+            container.style.flexDirection = sortOld && !amtSort ? 'column-reverse' : 'column';
+            // Orden por monto: cada tarjeta toma su lugar (las de monto desconocido, al final)
+            if (amtSort) {
+                const v = a => a.dataset.val === undefined || a.dataset.val === '' ? null : Number(a.dataset.val);
+                allAlerts.slice().sort((x, y) => { const a = v(x), b = v(y); if (a === null) return 1; if (b === null) return -1; return amtSort === 'highest' ? b - a : a - b; })
+                    .forEach((el, i) => { el.style.order = String(i); });
+            } else allAlerts.forEach(el => { el.style.order = ''; });
+            const arrow = amtSort ? (amtSort === 'highest' ? '<span class="sort-arrow" title="Mayor monto primero">$▼</span>' : '<span class="sort-arrow" title="Menor monto primero">$▲</span>')
+                : sortOld ? '<span class="sort-arrow" title="Más antiguas primero">▲</span>' : '<span class="sort-arrow" title="Más nuevas primero">▼</span>';
             if (bar) {
                 bar.innerHTML = FILTER_OPTS.filter(o => o.key === 'all' || allowed.includes(o.key)).map(o =>
                     `<button class="obs-filter-btn${o.key === active ? ' active' : ''}${o.key !== 'all' && !counts[o.key] ? ' empty' : ''}" data-filter="${o.key}">` +
@@ -221,6 +231,8 @@
             document.body.classList.toggle('has-filter', filterBarOn);
             if (statusMsg) statusMsg.style.display = alerts.length === 0 ? 'flex' : 'none';
             layoutTop();
+            // Con "Opacar las demás": la destacada sigue siendo la primera que se ve (o la elegida, si todavía se ve)
+            if (typeof stepEnsure === 'function') setTimeout(() => { try { if (STEP && STEP_DIM) { const f = container.querySelector('.obs-alert.step-focus'); if (f && f.offsetParent === null) stepAuto = true; stepEnsure(); } } catch (e) {} }, 0);
         }
 
         // Deja lugar arriba para el menú y la meta, así no tapan las alertas
@@ -260,6 +272,7 @@
             const { iconsHTML: rankIconsHTML, nameHTML: rankNameHTML } = rankParts(d.rank, sty.rank);
             alertEl.dataset.alertId = alertId;
             alertEl.dataset.platform = d.platform || 'ceneka';
+            if (typeof d.val === 'number' && isFinite(d.val)) alertEl.dataset.val = String(d.val);
             
             const avatarHTML = d.avatar 
                 ? '<img src="' + d.avatar + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">' 
@@ -527,7 +540,7 @@
                 const el = e.data.id ? container.querySelector('[data-alert-id="' + String(e.data.id).replace(/[^A-Za-z0-9_.-]/g, '') + '"]') : null;
                 if (STEP && STEP_DIM) { if (el && !el.dataset.leaving) { stepAuto = false; stepFocus(el); } else { stepAuto = true; stepEnsure(); } }
             } else if (e.data && e.data.type === 'SET_FILTER' && !PREVIEW && !FEAT_ZONE) {
-                applyRemoteFilter(e.data.key, e.data.old, e.data.lock);
+                applyRemoteFilter(e.data.key, e.data.old, e.data.lock, e.data.sort, e.data.min);
             } else if (PREVIEW && e.data && e.data.type === 'PREVIEW_EXIT') {
                 // Vista previa: muestra cómo se va el ejemplo y lo vuelve a poner
                 const el = document.querySelector('.obs-alert');
@@ -1001,7 +1014,12 @@
 
         // ---- Leer de a una: la rueda salta de donación en donación y opaca las demás ----
         let STEP = false, STEP_DIM = true;
-        function stepCards() { return Array.from(container.querySelectorAll('.obs-alert')).filter(el => !el.dataset.leaving && el.offsetParent !== null); }
+        // En el orden en que se ven (con "más antiguas primero" o por monto, el orden en pantalla no es el del HTML)
+        function stepCards() {
+            const list = Array.from(container.querySelectorAll('.obs-alert')).filter(el => !el.dataset.leaving && el.offsetParent !== null);
+            if (amtSort) return list.sort((a, b) => (Number(a.style.order) || 0) - (Number(b.style.order) || 0));
+            return sortOld ? list.reverse() : list;
+        }
         function stepFocus(el, noScroll) {
             container.querySelectorAll('.obs-alert.step-focus').forEach(x => x.classList.remove('step-focus'));
             document.documentElement.classList.toggle('step-on', !!el && STEP_DIM);

@@ -1686,6 +1686,7 @@ document.addEventListener('DOMContentLoaded', () => {
             obsHideMessage: !!state.settings.obsHideMessage,
             obsDuration: state.settings.obsDuration || 0,
             accum: accumFor(d),
+            val: (v => v === null ? null : Math.round(v * 100) / 100)(toARS(d)), // en tu moneda: para el mínimo y el orden por monto de "Replicar en OBS"
             ...(isFeatured(d) ? { feat: true, featSty: featStyleFor(d) } : {})
         };
     }
@@ -3848,7 +3849,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function mirrorToObs(force) {
         if (!state.settings.obsMirror && !force) return;
         const on = !!state.settings.obsMirror;
-        shareObsFilter({ key: on ? state.filter.platform || 'all' : 'all', old: on && state.filter.sort === 'oldest' }, 'panel');
+        shareObsFilter({ key: on ? state.filter.platform || 'all' : 'all', sort: on ? state.filter.sort : 'newest', min: on ? state.filter.minAmount || 0 : 0 }, 'panel');
     }
     function paintMirror() {
         const b = $('btn-mirror-obs'); if (!b) return;
@@ -3858,13 +3859,14 @@ document.addEventListener('DOMContentLoaded', () => {
     { const b = $('btn-mirror-obs'); if (b) b.addEventListener('click', () => {
         state.settings.obsMirror = !state.settings.obsMirror;
         persistSettings(); paintMirror(); mirrorToObs(true);
-        const sortNote = state.settings.obsMirror && ['highest', 'lowest'].includes(state.filter.sort) ? ' (OBS ordena solo por fecha: más nuevas primero)' : '';
-        showToast(state.settings.obsMirror ? 'OBS ahora muestra lo mismo que filtrás en el panel' + sortNote : 'OBS vuelve a mostrar todas las plataformas', 'info');
+        showToast(state.settings.obsMirror ? 'OBS ahora muestra lo mismo que filtrás en el panel' : 'OBS vuelve a mostrar todas las plataformas', 'info');
     }); paintMirror(); if (state.settings.obsMirror) setTimeout(() => mirrorToObs(), 0); }
 
+    let mirrorMinT = null;
     els.inputMinAmount.addEventListener('input', (e) => {
         state.filter.minAmount = parseFloat(e.target.value) || 0;
         render();
+        clearTimeout(mirrorMinT); mirrorMinT = setTimeout(() => mirrorToObs(), 350);
     });
 
     // --- Filtro de período (selector compacto + panel "Personalizado") ---
@@ -8203,7 +8205,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function shareObsFilter(m, from) {
         const key = ['all', 'ceneka', 'youtube', 'twitch', 'kick'].includes(m && m.key) ? m.key : null;
         if (!key) return;
-        obsFilterShared = { key, old: m.old === true, lock: from === 'panel' && key !== 'all' };
+        const sort = ['newest', 'oldest', 'highest', 'lowest'].includes(m.sort) ? m.sort : (m.old === true ? 'oldest' : 'newest');
+        const min = from === 'panel' ? Math.max(0, parseFloat(m.min) || 0) : (obsFilterShared && obsFilterShared.min) || 0;
+        obsFilterShared = { key, old: sort === 'oldest', sort: from === 'panel' ? sort : (m.old === true ? 'oldest' : 'newest'), min, lock: (from === 'panel' && key !== 'all') || !!(obsFilterShared && obsFilterShared.lock && from !== 'panel') };
         // Con "Replicar en OBS" prendido, lo que se elige en OBS también se ve en el panel
         if (from !== 'panel' && state.settings.obsMirror) {
             const sel = els.selectPlatform;
