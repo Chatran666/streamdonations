@@ -1,3 +1,11 @@
+Novedades de la 2.11.0:
+- Nuevo: segunda fuente de OBS "Destacadas". Ponela en otro lugar de la pantalla y muestra las donaciones desde el monto que elijas o de las personas que marques (tocando su nombre → "Mandar siempre a Destacadas"). Esas también siguen saliendo en la fuente de siempre.
+- Destacadas tiene su propio diseño, efecto y la opción "Tarjeta sin fondo" para que se vea el juego detrás.
+- Nueva sombra difuminada detrás de las donaciones cuando la tarjeta tiene poco o nada de fondo, para que el texto se lea sobre cualquier juego.
+- Tu moneda y cotización automática: la app busca sola el dólar (oficial, MEP, blue, mayorista o tarjeta) en varias fuentes y pasa todo a pesos: dólares, Bits, KICKs y Super Chats en cualquier moneda. Está en Opciones → Programa.
+- Los nombres con efecto Arcoíris o Fuego ahora se ven bien en OBS.
+- Corrección de errores y mejoras.
+
 Novedades de la 2.10.1:
 - Nuevo: Guardados. Cada tarjeta tiene un marcador para guardar la donación; queda en dorado y la encontrás en el botón "Guardados", aunque la marques como leída.
 - La base de datos tiene el filtro "Solo Guardadas" y la planilla exportada suma la columna "Guardada".
