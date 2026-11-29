@@ -126,6 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
             bigSoundFileName: '',
             // Efecto visual para donaciones grandes
             fxEnabled: false, fxMin: 10000, fxType: 'pulse', fxColor: '#FFD700', fxPanel: true, fxObs: true,
+            obsMirror: false, // "Replicar en OBS": el filtro de plataforma y el orden del panel también en OBS
             fxStyle: 'arcoiris', // estilo para las donaciones grandes
             // Segunda fuente de OBS: "Destacadas" (las grandes y las de las personas que elijas)
             featOn: false, featMin: 0, featUsers: [], featMails: [], // featMails: [{ h: huella del mail, n: nombre para mostrar }] (Ceneka) featDesign: 'same', featClear: true, featSmoke: 2, featStyle: 'arcoiris',
@@ -3829,12 +3830,32 @@ document.addEventListener('DOMContentLoaded', () => {
     els.selectSort.addEventListener('change', (e) => {
         state.filter.sort = e.target.value;
         render();
+        mirrorToObs();
     });
 
     els.selectPlatform.addEventListener('change', (e) => {
         state.filter.platform = e.target.value;
         render();
+        mirrorToObs();
     });
+
+    // "Replicar en OBS": la plataforma y el orden del panel se ven igual en OBS (ventana Modo OBS y fuente por link)
+    function mirrorToObs(force) {
+        if (!state.settings.obsMirror && !force) return;
+        const on = !!state.settings.obsMirror;
+        shareObsFilter({ key: on ? state.filter.platform || 'all' : 'all', old: on && state.filter.sort === 'oldest' }, 'panel');
+    }
+    function paintMirror() {
+        const b = $('btn-mirror-obs'); if (!b) return;
+        const on = !!state.settings.obsMirror;
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    { const b = $('btn-mirror-obs'); if (b) b.addEventListener('click', () => {
+        state.settings.obsMirror = !state.settings.obsMirror;
+        persistSettings(); paintMirror(); mirrorToObs(true);
+        const sortNote = state.settings.obsMirror && ['highest', 'lowest'].includes(state.filter.sort) ? ' (OBS ordena solo por fecha: más nuevas primero)' : '';
+        showToast(state.settings.obsMirror ? 'OBS ahora muestra lo mismo que filtrás en el panel' + sortNote : 'OBS vuelve a mostrar todas las plataformas', 'info');
+    }); paintMirror(); if (state.settings.obsMirror) setTimeout(() => mirrorToObs(), 0); }
 
     els.inputMinAmount.addEventListener('input', (e) => {
         state.filter.minAmount = parseFloat(e.target.value) || 0;
@@ -8154,7 +8175,14 @@ document.addEventListener('DOMContentLoaded', () => {
     function shareObsFilter(m, from) {
         const key = ['all', 'ceneka', 'youtube', 'twitch', 'kick'].includes(m && m.key) ? m.key : null;
         if (!key) return;
-        obsFilterShared = { key, old: m.old === true };
+        obsFilterShared = { key, old: m.old === true, lock: from === 'panel' && key !== 'all' };
+        // Con "Replicar en OBS" prendido, lo que se elige en OBS también se ve en el panel
+        if (from !== 'panel' && state.settings.obsMirror) {
+            const sel = els.selectPlatform;
+            if (sel && [...sel.options].some(o => o.value === key)) { sel.value = key; state.filter.platform = key; }
+            els.selectSort.value = m.old === true ? 'oldest' : 'newest'; state.filter.sort = els.selectSort.value;
+            render();
+        }
         try { localStorage.setItem('sd_obs_filter', JSON.stringify(obsFilterShared)); } catch (e) {}
         const out = Object.assign({ type: 'SET_FILTER' }, obsFilterShared);
         obsWsSend(out);

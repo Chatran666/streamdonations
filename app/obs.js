@@ -168,6 +168,7 @@
 
         // Un clic elige la red (más nuevas primero); otro clic en la misma invierte el orden
         function setFilter(key) {
+            filterLock = false;
             if (key === currentActive) sortOld = !sortOld;
             else sortOld = false;
             obsFilter = key;
@@ -182,9 +183,10 @@
             } catch (e) {}
         }
         // Filtro que eligieron en otra pantalla (se aplica tal cual, sin volver a avisar)
-        function applyRemoteFilter(key, old) {
+        let filterLock = false; // lo eligió el panel con "Replicar en OBS": se mantiene aunque no haya de esa plataforma
+        function applyRemoteFilter(key, old, lock) {
             if (!FILTER_OPTS.some(o => o.key === key)) return;
-            obsFilter = key; sortOld = old === true;
+            obsFilter = key; sortOld = old === true; filterLock = lock === true && key !== 'all';
             try { localStorage.setItem('obs_filter_platform', key); localStorage.setItem('obs_sort_old', sortOld ? '1' : '0'); } catch (e) {}
             applyFilter();
         }
@@ -201,7 +203,7 @@
             alerts.forEach(a => { const p = a.dataset.platform || 'ceneka'; counts[p] = (counts[p] || 0) + 1; });
             // Con el menú apagado, o si la red elegida se quedó sin alertas, se ven todas
             let active = filterBarOn ? obsFilter : 'all';
-            if (active !== 'all' && !counts[active]) {
+            if (active !== 'all' && !counts[active] && !filterLock) {
                 active = 'all';
                 if (alerts.length) { obsFilter = 'all'; try { localStorage.setItem('obs_filter_platform', 'all'); } catch (e) {} }
             }
@@ -507,7 +509,7 @@
             } else if (e.data && e.data.type === 'DISMISS_ALERT') {
                 dismissAlert(e.data.id);
             } else if (e.data && e.data.type === 'SET_FILTER' && !PREVIEW && !FEAT_ZONE) {
-                applyRemoteFilter(e.data.key, e.data.old);
+                applyRemoteFilter(e.data.key, e.data.old, e.data.lock);
             } else if (PREVIEW && e.data && e.data.type === 'PREVIEW_EXIT') {
                 // Vista previa: muestra cómo se va el ejemplo y lo vuelve a poner
                 const el = document.querySelector('.obs-alert');

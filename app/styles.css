@@ -3588,3 +3588,14 @@ html:root.cd-bold.cd-bold .donation-card .donor-nick-text { font-weight: 800 !im
 .ce-group .seg button { padding: 6px 9px; font-size: .8rem; }
 html:root.cd-ns.cd-ns .donation-card .donor-nick-text { zoom: var(--cd-ns); }
 html:root.cd-ms.cd-ms .donation-card .card-message { zoom: var(--cd-ms); }
+
+/* Píldora "Replicar en OBS" (barra de filtros del panel) */
+.mirror-pill { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 10px; border-radius: 999px; cursor: pointer; font: inherit; font-size: .86rem; font-weight: 700;
+    color: var(--text-secondary, #9CA3AF); background: rgba(127, 127, 127, .1); border: 1px solid rgba(127, 127, 127, .3); transition: background .18s, color .18s, border-color .18s, box-shadow .18s; white-space: nowrap; }
+.mirror-pill:hover { border-color: rgba(139, 92, 246, .6); color: var(--text-primary, #fff); }
+.mirror-pill .mp-dot { width: 9px; height: 9px; border-radius: 50%; background: #6B7280; transition: background .18s, box-shadow .18s; }
+.mirror-pill.on { color: #fff; background: linear-gradient(135deg, #7C3AED, #DB2777); border-color: transparent; box-shadow: 0 4px 14px rgba(219, 39, 119, .35); }
+.mirror-pill.on .mp-dot { background: #4ADE80; box-shadow: 0 0 0 3px rgba(74, 222, 128, .25), 0 0 8px #4ADE80; animation: mpPulse 1.8s ease-in-out infinite; }
+@keyframes mpPulse { 50% { box-shadow: 0 0 0 5px rgba(74, 222, 128, .1), 0 0 4px #4ADE80; } }
+@media (prefers-reduced-motion: reduce) { .mirror-pill.on .mp-dot { animation: none; } }
+:root[data-mode="light"] .mirror-pill:not(.on) { color: #374151; background: rgba(0,0,0,.04); }
