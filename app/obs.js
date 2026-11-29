@@ -754,7 +754,7 @@
             lastStyleTs = st.ts || Date.now();
             applyCd(st.cd);
             const sc = Math.min(2.5, Math.max(0.7, parseFloat(st.scale) || 1));
-            const fb = !PREVIEW && !WS_MODE && st.filterBar !== false; // la barra es para la ventana "Modo OBS", no para la fuente por link
+            const fb = !PREVIEW && st.filterBar !== false; // también en la fuente por link: el público ve lo mismo que filtrás vos
             const pl = !PREVIEW && Array.isArray(st.platforms) && st.platforms.length ? st.platforms : null;
             const plChanged = JSON.stringify(pl) !== JSON.stringify(allowedPlatforms);
             if (fb !== filterBarOn || plChanged) { filterBarOn = fb; allowedPlatforms = pl; applyFilter(); }
