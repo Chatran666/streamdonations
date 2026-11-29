@@ -1370,6 +1370,8 @@ window.SD_I18N_EN = {
     'Color del diseño': 'Design color',
     'Color de la plataforma': 'Platform color',
     'Blanco': 'White',
+    'Efecto del tilde u ojito al marcarla leída': 'Check/eye effect when marked read',
+    'El botón se ilumina y se "aprieta" un instante; después la tarjeta se va con el efecto que elegiste. Así el público nota que se marcó (no ve tu mouse).': 'The button lights up and "presses" for a moment; then the card leaves with the effect you chose. That way your audience notices it was marked (they can\'t see your mouse).',
     'Modo experto': 'Expert mode', 'Muestra todas las opciones (filtros, destacar, transparencias, efectos…)': 'Shows every option (filters, highlight, transparency, effects…)',
     'Tenés ajustes avanzados funcionando:': 'You have advanced settings running:', 'Siguen activos aunque no se vean.': 'They stay on even if hidden.', 'Ver todo': 'Show all',
     'Primeros pasos': 'First steps', 'Tres pasos y queda lista para tu directo.': 'Three steps and it is ready for your stream.',
