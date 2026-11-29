@@ -1,3 +1,10 @@
+Novedades de la 3.0.1:
+- Vuelve la barra de plataformas a la fuente de OBS por link: tu público ve lo mismo que filtrás.
+- Nuevo botón "Replicar en OBS" en el panel: lo que filtres (plataforma y orden) se ve igual en OBS, sin tocar nada adentro de OBS.
+- El filtro de la ventana "Modo OBS" y el de la fuente por link ahora van juntos.
+- En modo experto: mostrar el tilde u ojito en el directo, con un efecto al marcar la donación como leída.
+- Corrección de errores y mejoras.
+
 Novedades de la 3.0.0:
 - Nuevo: diseños propios. En Opciones → Diseño tocá "Personalizar" para cambiar letras (22 incluidas), tamaño, colores, fondo, borde y esquinas, y guardalo como un diseño tuyo para el panel y OBS. Los podés editar o eliminar cuando quieras.
 - Destacadas reconoce a quien dona por Ceneka por el mail con el que paga, aunque cambie el nombre (el mail no se guarda ni se muestra).
