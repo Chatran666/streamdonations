@@ -1130,6 +1130,7 @@
                                 <span><i class="fa-solid fa-eye"></i> Vista previa</span>
                                 <span class="obs-live-btns">
                                     <button type="button" class="btn-link-sm hidden" id="btn-preview-where"><i class="fa-solid fa-display"></i> <span>Ver en el panel</span></button>
+                                    <button type="button" class="btn-link-sm btn-customize" id="btn-customize-design" title="Cambiá letras, colores, borde y esquinas de este diseño y guardalo como uno tuyo"><i class="fa-solid fa-pen-nib"></i> <span>Personalizar</span></button>
                                     <button type="button" class="btn-link-sm" id="btn-preview-sample" title="Cambia el ejemplo entre una donación común y una destacada (las de monto alto, que se ven más grandes)"><i class="fa-solid fa-crown"></i> <span>Ejemplo: común</span></button>
                                 </span>
                             </div>
@@ -2152,6 +2153,76 @@
 
     <!-- Notification Toast Container -->
     <div class="toast-container" id="toast-container"></div>
+
+    <!-- EDITOR DE DISEÑOS PROPIOS (3.0) -->
+    <div class="modal-overlay hidden" id="modal-cardedit" role="dialog" aria-modal="true" aria-labelledby="ce-title-txt">
+        <div class="modal-card cardedit-card">
+            <div class="ce-head">
+                <h2><i class="fa-solid fa-pen-nib"></i> <span id="ce-title-txt">Personalizar</span></h2>
+                <button type="button" class="ce-x" id="btn-ce-close" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="ce-body">
+                <div class="ce-stage">
+                    <div class="ce-tabs" role="tablist">
+                        <button type="button" class="ce-tab active" data-v="panel" role="tab"><i class="fa-solid fa-display"></i> Panel</button>
+                        <button type="button" class="ce-tab" data-v="obs" role="tab"><i class="fa-solid fa-video"></i> OBS</button>
+                    </div>
+                    <div class="ce-view">
+                        <div id="ce-panel" class="ce-panel"></div>
+                        <div id="ce-obs-wrap" class="ce-obs-wrap hidden"><iframe id="ce-obs" title="Vista previa en OBS" tabindex="-1"></iframe></div>
+                    </div>
+                    <p class="ce-hint"><i class="fa-solid fa-circle-info"></i> Así se va a ver. Las letras son las de Windows, así que en OBS se ven igual (en la misma PC).</p>
+                </div>
+                <div class="ce-menu">
+                    <div class="ce-group">
+                        <label for="ce-name">Nombre</label>
+                        <input type="text" id="ce-name" maxlength="40" class="input-field">
+                        <label for="ce-base">Basado en</label>
+                        <select id="ce-base" class="input-field"></select>
+                        <small class="ce-note hidden" id="ce-fixed-note">Este diseño tiene sus propios colores de fondo: el fondo de la tarjeta no se cambia.</small>
+                    </div>
+                    <div class="ce-group">
+                        <h3><i class="fa-solid fa-font"></i> Letras</h3>
+                        <label for="ce-fn">Del nombre</label>
+                        <select id="ce-fn" class="input-field"></select>
+                        <label for="ce-fm">Del mensaje</label>
+                        <select id="ce-fm" class="input-field"></select>
+                        <label class="inline-check"><input type="checkbox" id="ce-bold"> Nombre en negrita</label>
+                        <label class="inline-check"><input type="checkbox" id="ce-up"> Nombre en mayúsculas</label>
+                    </div>
+                    <div class="ce-group">
+                        <h3><i class="fa-solid fa-palette"></i> Colores</h3>
+                        <div class="ce-color"><span>Nombre</span><input type="color" id="ce-cn"><label class="inline-check"><input type="checkbox" id="ce-cn-auto"> Del diseño</label></div>
+                        <div class="ce-color"><span>Mensaje</span><input type="color" id="ce-cm"><label class="inline-check"><input type="checkbox" id="ce-cm-auto"> Del diseño</label></div>
+                        <div class="ce-color"><span>Monto</span><input type="color" id="ce-ca"><label class="inline-check"><input type="checkbox" id="ce-ca-auto"> Del diseño</label></div>
+                        <div class="ce-color"><span>Fondo</span><input type="color" id="ce-bg"><label class="inline-check"><input type="checkbox" id="ce-bg-auto"> Del diseño</label></div>
+                        <div class="ce-color"><span>Cuánto tapa</span><input type="range" id="ce-ba" min="0" max="100" step="1"><b id="lbl-ce-ba">Auto</b><label class="inline-check"><input type="checkbox" id="ce-ba-auto"> Del diseño</label></div>
+                    </div>
+                    <div class="ce-group">
+                        <h3><i class="fa-solid fa-vector-square"></i> Borde y esquinas</h3>
+                        <label>Borde</label>
+                        <div class="seg" id="ce-bw" data-v="-1"><button type="button" data-v="-1">Del diseño</button><button type="button" data-v="0">Sin</button><button type="button" data-v="1">Fino</button><button type="button" data-v="2">Medio</button><button type="button" data-v="4">Grueso</button></div>
+                        <div class="ce-color"><span>Color del borde</span><input type="color" id="ce-bc"></div>
+                        <label>Esquinas</label>
+                        <div class="seg" id="ce-rd" data-v="-1"><button type="button" data-v="-1">Del diseño</button><button type="button" data-v="0">Rectas</button><button type="button" data-v="8">Suaves</button><button type="button" data-v="16">Redondas</button><button type="button" data-v="28">Muy redondas</button></div>
+                    </div>
+                    <div class="ce-group">
+                        <h3><i class="fa-solid fa-check-double"></i> Usarlo en</h3>
+                        <label class="inline-check"><input type="checkbox" id="ce-use-panel" checked> El panel</label>
+                        <label class="inline-check"><input type="checkbox" id="ce-use-obs" checked> OBS</label>
+                        <button type="button" class="btn-link-sm" id="btn-ce-reset"><i class="fa-solid fa-rotate-left"></i> Volver todo a como viene el diseño</button>
+                    </div>
+                </div>
+            </div>
+            <div class="ce-foot">
+                <button type="button" class="btn btn-outline btn-danger-outline hidden" id="btn-ce-delete"><i class="fa-solid fa-trash-can"></i> Eliminar</button>
+                <span class="ce-spacer"></span>
+                <button type="button" class="btn btn-outline" id="btn-ce-cancel">Cancelar</button>
+                <button type="button" class="btn btn-outline hidden" id="btn-ce-save"><i class="fa-solid fa-floppy-disk"></i> Guardar cambios</button>
+                <button type="button" class="btn btn-primary" id="btn-ce-new"><i class="fa-solid fa-plus"></i> Guardar como diseño nuevo</button>
+            </div>
+        </div>
+    </div>
 
     <script src="i18n-en.js"></script>
     <script src="i18n.js"></script>

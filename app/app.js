@@ -138,7 +138,8 @@ document.addEventListener('DOMContentLoaded', () => {
             obsPlatformStyle: 'tag', panelPlatformStyle: 'tag',
             obsWsEnabled: false, obsWsPort: 4455, obsWsPassword: '',
             obsTextShadow: true, // sombra suave en las letras en modo transparente real
-            obsDesign: 'tarjeta', // forma de las donaciones en OBS (Tarjeta, Barra, Burbuja…)
+            obsDesign: 'tarjeta', // forma de las donaciones en OBS (Tarjeta, Barra, Burbuja…) o uno propio ('c_…')
+            customDesigns: [], // diseños propios: { id, name, base, p: { letras, colores, borde… } }
             obsAccum: 'off', // chip con lo que donó cada uno: off | session (este directo) | today | 30
             obsSmoke: 2, // sombra difuminada detrás de cada donación cuando el fondo está en 30% o menos (0 = nada)
             obsCardAlpha: -1, // fondo detrás de cada donación: -1 automático (según el diseño) o 0…100
@@ -5368,8 +5369,8 @@ document.addEventListener('DOMContentLoaded', () => {
         $('cfg-feat-on').checked = !!st.featOn;
         $('cfg-feat-min').value = st.featMin || '';
         const ds = $('cfg-feat-design');
-        if (!ds.options.length) ds.innerHTML = '<option value="same">Igual que la fuente de siempre</option>' + OBS_DESIGNS.map(d => `<option value="${d.k}">${escapeHTML(d.label)}</option>`).join('');
-        ds.value = st.featDesign === 'same' || OBS_DESIGNS.some(d => d.k === st.featDesign) ? st.featDesign : 'same';
+        ds.innerHTML = '<option value="same">Igual que la fuente de siempre</option>' + dzItems('').map(d => `<option value="${d.k}">${escapeHTML(d.label)}</option>`).join('');
+        ds.value = st.featDesign === 'same' || isDesignKey(st.featDesign) ? st.featDesign : 'same';
         $('cfg-feat-clear').checked = st.featClear !== false;
         segSet('feat-smoke-seg', String([0, 1, 2, 3].includes(st.featSmoke) ? st.featSmoke : 2), ['0', '1', '2', '3'], '2');
         $('feat-smoke-row').classList.toggle('fx-dim', st.featClear === false);
@@ -5489,7 +5490,7 @@ document.addEventListener('DOMContentLoaded', () => {
         st.featMin = Math.max(0, parseFloat($('cfg-feat-min').value) || 0);
         st.featUsers = featUsersDraft.slice(0, 200);
         st.featMails = featMailsDraft.slice(0, 200);
-        st.featDesign = $('cfg-feat-design').value === 'same' || OBS_DESIGNS.some(d => d.k === $('cfg-feat-design').value) ? $('cfg-feat-design').value : 'same';
+        st.featDesign = $('cfg-feat-design').value === 'same' || isDesignKey($('cfg-feat-design').value) ? $('cfg-feat-design').value : 'same';
         st.featClear = $('cfg-feat-clear').checked;
         st.featSmoke = Math.max(0, Math.min(3, parseInt($('feat-smoke-seg').dataset.v) || 0));
         st.featStyle = st.styles.some(x => x.id === $('cfg-feat-style').value) ? $('cfg-feat-style').value : '';
@@ -5498,7 +5499,7 @@ document.addEventListener('DOMContentLoaded', () => {
         st.fxObs = $('cfg-fx-obs').checked;
         st.obsLayout = readObsLayoutForm();
         st.obsTextShadow = $('cfg-obs-textshadow').checked;
-        st.obsDesign = OBS_DESIGNS.some(d => d.k === currentDesign()) ? currentDesign() : 'tarjeta';
+        st.obsDesign = isDesignKey(currentDesign()) ? currentDesign() : 'tarjeta';
         st.obsAccum = $('cfg-obs-accum').value;
         st.panelDesign = $('cfg-panel-design').value || 'tarjeta';
         st.panelFx = $('cfg-panel-fx').checked;
@@ -6658,19 +6659,279 @@ document.addEventListener('DOMContentLoaded', () => {
     // Diseño del panel: uno propio o "igual que OBS"
     function applyPanelDesign(v, obsKey) {
         let k = v === 'same' ? (obsKey || state.settings.obsDesign) : v;
-        if (!OBS_DESIGNS.some(d => d.k === k)) k = 'tarjeta';
-        if (k === 'tarjeta') delete document.documentElement.dataset.pdesign;
-        else document.documentElement.dataset.pdesign = k;
+        if (!isDesignKey(k)) k = 'tarjeta';
+        const cd = cdGet(k);
+        const base = designBase(k);
+        if (!ceOpen) {
+            if (base === 'tarjeta') delete document.documentElement.dataset.pdesign;
+            else document.documentElement.dataset.pdesign = base;
+            panelCdProps = cd ? cd.p : null;
+            applyCdTo(document.documentElement, panelCdProps);
+        }
         try { applyPanelCard(lastPanelCardInput); } catch (e) {}
-        return k;
+        return base;
     }
+
+    // ==========================================================================
+    // DISEÑOS PROPIOS (3.0): una copia de un diseño con letras, colores, borde y esquinas a gusto.
+    // Sirven para el panel y para OBS. Se guardan en la configuración; el original no se toca.
+    // ==========================================================================
+    const CD_FONTS = [
+        ['', 'La del diseño', ''],
+        ['jakarta', 'Plus Jakarta Sans', "'Plus Jakarta Sans', sans-serif"],
+        ['segoe', 'Segoe UI', "'Segoe UI', 'Plus Jakarta Sans', sans-serif"],
+        ['bahn', 'Bahnschrift', "Bahnschrift, 'Segoe UI', sans-serif"],
+        ['arial', 'Arial', 'Arial, Helvetica, sans-serif'],
+        ['arialblack', 'Arial Black', "'Arial Black', 'Arial Bold', Arial, sans-serif"],
+        ['impact', 'Impact', "Impact, 'Arial Black', sans-serif"],
+        ['franklin', 'Franklin Gothic', "'Franklin Gothic Medium', 'Arial Narrow', Arial, sans-serif"],
+        ['trebuchet', 'Trebuchet MS', "'Trebuchet MS', Arial, sans-serif"],
+        ['verdana', 'Verdana', 'Verdana, Geneva, sans-serif'],
+        ['tahoma', 'Tahoma', 'Tahoma, Geneva, sans-serif'],
+        ['candara', 'Candara', "Candara, 'Segoe UI', sans-serif"],
+        ['georgia', 'Georgia', 'Georgia, serif'],
+        ['times', 'Times New Roman', "'Times New Roman', Times, serif"],
+        ['palatino', 'Palatino', "'Palatino Linotype', 'Book Antiqua', Palatino, serif"],
+        ['constantia', 'Constantia', 'Constantia, Georgia, serif'],
+        ['comic', 'Comic Sans MS', "'Comic Sans MS', 'Comic Sans', cursive"],
+        ['inkfree', 'Ink Free', "'Ink Free', 'Segoe Print', cursive"],
+        ['segoeprint', 'Segoe Print', "'Segoe Print', 'Ink Free', cursive"],
+        ['segoescript', 'Segoe Script', "'Segoe Script', 'Segoe Print', cursive"],
+        ['gabriola', 'Gabriola', "Gabriola, 'Segoe Script', serif"],
+        ['jetbrains', 'JetBrains Mono', "'JetBrains Mono', Consolas, monospace"],
+        ['consolas', 'Consolas', "Consolas, 'Courier New', monospace"],
+        ['courier', 'Courier New', "'Courier New', Courier, monospace"]
+    ];
+    const CD_MAX = 30;
+    let panelCdProps = null, ceOpen = false;
+    const hex6 = v => /^#[0-9a-fA-F]{6}$/.test(v || '') ? v : '';
+    function cdList() { return Array.isArray(state.settings.customDesigns) ? state.settings.customDesigns : []; }
+    function cdGet(k) { return typeof k === 'string' && k.startsWith('c_') ? cdList().find(x => x.id === k) || null : null; }
+    function isDesignKey(k) { return OBS_DESIGNS.some(d => d.k === k) || !!cdGet(k); }
+    function designBase(k) { const c = cdGet(k); if (c) return c.base; return OBS_DESIGNS.some(d => d.k === k) ? k : 'tarjeta'; }
+    function designInfo(k) {
+        const c = cdGet(k);
+        if (c) { const b = OBS_DESIGNS.find(d => d.k === c.base) || OBS_DESIGNS[0]; return { k, label: c.name, desc: 'Tuyo, basado en ' + b.label, custom: true }; }
+        const d = OBS_DESIGNS.find(x => x.k === k) || OBS_DESIGNS[0];
+        return { k: d.k, label: d.label, desc: d.desc };
+    }
+    function cleanCdProps(p) {
+        p = p && typeof p === 'object' ? p : {};
+        const font = v => CD_FONTS.some(f => f[0] === v) ? v : '';
+        const int = (v, lo, hi) => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= lo && n <= hi ? n : -1; };
+        return { fn: font(p.fn), fm: font(p.fm), cn: hex6(p.cn), cm: hex6(p.cm), ca: hex6(p.ca), bg: hex6(p.bg), ba: int(p.ba, 0, 100),
+            bc: hex6(p.bc), bw: int(p.bw, 0, 6), rd: int(p.rd, 0, 40), up: p.up === true, bold: p.bold === true };
+    }
+    function cleanCustomDesigns(list) {
+        const seen = new Set();
+        return (Array.isArray(list) ? list : []).filter(x => x && typeof x.id === 'string' && /^c_[a-z0-9]{3,20}$/.test(x.id) && !seen.has(x.id) && seen.add(x.id))
+            .map(x => ({ id: x.id, name: String(x.name || 'Mi diseño').replace(/[<>]/g, '').trim().slice(0, 40) || 'Mi diseño', base: OBS_DESIGNS.some(d => d.k === x.base) ? x.base : 'tarjeta', p: cleanCdProps(x.p) }))
+            .slice(0, CD_MAX);
+    }
+    // Lo que tiene que saber OBS (la misma forma que entiende obs.js)
+    function cdPayload(p) {
+        if (!p) return null;
+        const f = k => (CD_FONTS.find(x => x[0] === k) || CD_FONTS[0])[2];
+        return { fn: f(p.fn), fm: f(p.fm), cn: p.cn, cm: p.cm, ca: p.ca, bc: p.bc, bw: p.bw, rd: p.rd, up: p.up, bold: p.bold };
+    }
+    // Aplica las letras, colores, borde y esquinas sobre la página (clases + variables)
+    function applyCdTo(el, p) {
+        const q = cdPayload(p) || {};
+        const set = (cls, on, vars) => { el.classList.toggle(cls, !!on); Object.entries(vars || {}).forEach(([k, v]) => { if (on) el.style.setProperty(k, v); else el.style.removeProperty(k); }); };
+        set('cd-fn', !!q.fn, { '--cd-fn': q.fn });
+        set('cd-fm', !!q.fm, { '--cd-fm': q.fm });
+        set('cd-cn', !!q.cn, { '--cd-cn': q.cn });
+        set('cd-cm', !!q.cm, { '--cd-cm': q.cm });
+        set('cd-ca', !!q.ca, { '--cd-ca': q.ca });
+        set('cd-bd', q.bw >= 0, { '--cd-bw': (q.bw || 0) + 'px', '--cd-bc': q.bc || 'currentColor' });
+        set('cd-rd', q.rd >= 0, { '--cd-rd': (q.rd || 0) + 'px' });
+        set('cd-up', !!q.up);
+        set('cd-bold', !!q.bold);
+    }
+
+    // ---- Editor "Personalizar" ----
+    let ce = null; // { id (si se edita uno propio), base, side }
+    const CE_SAMPLE = { id: 'ce-sample', platform: 'youtube', nick: 'leandropaz1286', amount: 2500, currency: 'ARS', message: '¡Qué buen stream! Saludos desde Mendoza 👋', isRead: false, timestamp: Date.now() - 60000, tier: 'tier-2' };
+    function ceDraftProps() {
+        if (!ce) return null;
+        const v = id => $(id).value, auto = id => $(id).checked;
+        return cleanCdProps({
+            fn: v('ce-fn'), fm: v('ce-fm'),
+            cn: auto('ce-cn-auto') ? '' : v('ce-cn'), cm: auto('ce-cm-auto') ? '' : v('ce-cm'), ca: auto('ce-ca-auto') ? '' : v('ce-ca'),
+            bg: auto('ce-bg-auto') ? '' : v('ce-bg'), ba: auto('ce-ba-auto') ? -1 : parseInt(v('ce-ba'), 10),
+            bc: v('ce-bc'), bw: parseInt($('ce-bw').dataset.v, 10), rd: parseInt($('ce-rd').dataset.v, 10),
+            up: $('ce-up').checked, bold: $('ce-bold').checked
+        });
+    }
+    function ceFill(p) {
+        p = cleanCdProps(p);
+        const fonts = CD_FONTS.map(f => `<option value="${f[0]}"${f[2] ? ` style="font-family:${f[2].replace(/"/g, '&quot;')}"` : ''}>${escapeHTML(f[1])}</option>`).join('');
+        ['ce-fn', 'ce-fm'].forEach(id => { $(id).innerHTML = fonts; });
+        $('ce-fn').value = p.fn; $('ce-fm').value = p.fm;
+        const col = (id, v, def) => { $(id).value = v || def; $(id + '-auto').checked = !v; };
+        col('ce-cn', p.cn, '#FFFFFF'); col('ce-cm', p.cm, '#E5E7EB'); col('ce-ca', p.ca, '#22C55E'); col('ce-bg', p.bg, '#14161F');
+        $('ce-ba').value = p.ba >= 0 ? p.ba : 90; $('ce-ba-auto').checked = !(p.ba >= 0);
+        $('ce-bc').value = p.bc || '#8B5CF6';
+        segSet('ce-bw', String(p.bw), ['-1', '0', '1', '2', '3', '4'], '-1');
+        segSet('ce-rd', String(p.rd), ['-1', '0', '8', '16', '28'], '-1');
+        $('ce-up').checked = p.up; $('ce-bold').checked = p.bold;
+        ceSyncUi();
+    }
+    function ceSyncUi() {
+        ['ce-cn', 'ce-cm', 'ce-ca', 'ce-bg'].forEach(id => $(id).disabled = $(id + '-auto').checked);
+        $('ce-ba').disabled = $('ce-ba-auto').checked;
+        $('lbl-ce-ba').textContent = $('ce-ba-auto').checked ? 'Auto' : $('ce-ba').value + '%';
+        $('ce-bc').disabled = $('ce-bw').dataset.v === '-1' || $('ce-bw').dataset.v === '0';
+        const fixed = PANEL_FIXED_COLORS.includes($('ce-base').value);
+        $('ce-fixed-note').classList.toggle('hidden', !fixed);
+    }
+    function ceRender() {
+        if (!ce) return;
+        ceSyncUi();
+        const base = $('ce-base').value, p = ceDraftProps();
+        // Panel: se ve con la misma página (el diseño elegido queda puesto mientras editás)
+        if (base === 'tarjeta') delete document.documentElement.dataset.pdesign; else document.documentElement.dataset.pdesign = base;
+        applyCdTo(document.documentElement, p);
+        try { applyPanelCard(lastPanelCardInput); } catch (e) {}
+        try { $('ce-panel').innerHTML = createCardHTML(Object.assign({}, CE_SAMPLE, { formattedAmount: formatMoney(2500, localCurrency()) })); } catch (e) {}
+        // OBS: la misma página de OBS en chiquito
+        const f = $('ce-obs');
+        if (f && f.contentWindow && lastObsStylePayload) {
+            const q = cdPayload(p);
+            const payload = Object.assign({}, lastObsStylePayload, { design: base, cd: q, cardColor: p.bg || lastObsStylePayload.cardColor, cardAlpha: p.ba >= 0 ? p.ba / 100 : lastObsStylePayload.cardAlpha, filterBar: false, platforms: null, ts: Date.now() });
+            try {
+                f.contentWindow.postMessage({ type: 'STYLE_UPDATE', data: payload }, '*');
+                f.contentWindow.postMessage({ type: 'PREVIEW_SHOW', data: Object.assign({}, CE_SAMPLE, { id: 'ce' + Date.now(), formattedAmount: formatMoney(2500, localCurrency()), obsHideMessage: false, obsDuration: 0 }) }, '*');
+            } catch (e) {}
+        }
+        ceFitObs();
+    }
+    let ceObsH = 160;
+    function ceFitObs() {
+        const wrap = $('ce-obs-wrap'), f = $('ce-obs');
+        if (!wrap || !f || !wrap.clientWidth) return;
+        const PW = 600, k = Math.min(1.4, wrap.clientWidth / PW);
+        f.style.width = PW + 'px'; f.style.height = ceObsH + 'px'; f.style.transform = 'scale(' + k + ')';
+        wrap.style.height = Math.round(ceObsH * k) + 'px';
+    }
+    window.addEventListener('message', (e) => {
+        const f = $('ce-obs');
+        if (!f || e.source !== f.contentWindow || !e.data || e.data.type !== 'SD_PREVIEW_H') return;
+        const h = parseInt(e.data.h, 10);
+        if (h > 40 && h < 900) { ceObsH = h; ceFitObs(); }
+    });
+    function ceSetView(v) {
+        ce.view = v === 'obs' ? 'obs' : 'panel';
+        document.querySelectorAll('#modal-cardedit .ce-tab').forEach(b => b.classList.toggle('active', b.dataset.v === ce.view));
+        $('ce-panel').classList.toggle('hidden', ce.view !== 'panel');
+        $('ce-obs-wrap').classList.toggle('hidden', ce.view !== 'obs');
+        setTimeout(ceRender, 30);
+    }
+    function openCardEditor() {
+        // Qué diseño se está viendo en la vista previa de Diseño (panel u OBS)
+        const side = previewView() === 'obs' ? 'obs' : 'panel';
+        let k = side === 'obs' ? currentDesign() : ($('cfg-panel-design').value === 'same' ? currentDesign() : $('cfg-panel-design').value);
+        if (!isDesignKey(k)) k = 'tarjeta';
+        const cd = cdGet(k);
+        ce = { id: cd ? cd.id : null, side, view: side };
+        ceOpen = true;
+        $('ce-base').innerHTML = OBS_DESIGNS.map(d => `<option value="${d.k}">${escapeHTML(d.label)}</option>`).join('');
+        $('ce-base').value = designBase(k);
+        $('ce-name').value = cd ? cd.name : (designInfo(designBase(k)).label + ' (mío)');
+        ceFill(cd ? cd.p : {});
+        $('ce-use-panel').checked = side === 'panel' || $('cfg-panel-design').value === 'same';
+        $('ce-use-obs').checked = side === 'obs' || $('cfg-panel-design').value === 'same';
+        $('btn-ce-save').classList.toggle('hidden', !cd);
+        $('btn-ce-delete').classList.toggle('hidden', !cd);
+        $('ce-title-txt').textContent = cd ? 'Editar "' + cd.name + '"' : 'Personalizar ' + designInfo(designBase(k)).label;
+        $('modal-cardedit').classList.remove('hidden');
+        const f = $('ce-obs');
+        if (!f.dataset.loaded) { f.dataset.loaded = '1'; f.src = 'obs.html#preview=1'; f.addEventListener('load', () => setTimeout(ceRender, 150)); }
+        ceSetView(side);
+        setTimeout(() => { try { $('ce-name').focus(); $('ce-name').select(); } catch (e) {} }, 60);
+    }
+    function closeCardEditor() {
+        $('modal-cardedit').classList.add('hidden');
+        ce = null; ceOpen = false;
+        applyPanelDesign($('cfg-panel-design').value, currentDesign()); // vuelve a lo que estaba
+        renderPanelPreview();
+    }
+    function cdApplyUse(id, usePanel, useObs) {
+        const st = state.settings;
+        const pv = usePanel ? id : $('cfg-panel-design').value;
+        if (usePanel) st.panelDesign = id;
+        if (useObs) { st.obsDesign = id; obsDesignDraft = null; }
+        persistSettings();
+        if (dzPage) { delete dzPage['cfg-panel-design']; delete dzPage['cfg-obs-design']; } // el carrusel va a donde está el elegido
+        renderPanelDesignSelect(pv);
+        renderDesignPicker();
+        try { fillFeatForm(st); } catch (e) {}
+        applyPanelDesign($('cfg-panel-design').value, currentDesign());
+        sendObsStyle();
+        renderPanelPreview(); setTimeout(refreshDesignPreview, 50);
+    }
+    function ceSave(asNew) {
+        if (!ce) return;
+        const st = state.settings;
+        const name = String($('ce-name').value || '').replace(/[<>]/g, '').trim().slice(0, 40) || 'Mi diseño';
+        const entry = { name, base: $('ce-base').value, p: ceDraftProps() };
+        let id = ce.id;
+        if (asNew || !id) {
+            if (cdList().length >= CD_MAX) { showToast(`Llegaste al máximo de ${CD_MAX} diseños propios. Eliminá alguno para hacer otro.`, 'warning'); return; }
+            id = 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+            st.customDesigns = cleanCustomDesigns(cdList().concat([Object.assign({ id }, entry)]));
+        } else {
+            st.customDesigns = cleanCustomDesigns(cdList().map(x => x.id === id ? Object.assign({ id }, entry) : x));
+        }
+        const up = $('ce-use-panel').checked, uo = $('ce-use-obs').checked;
+        closeCardEditor();
+        cdApplyUse(id, up, uo);
+        showToast(asNew || !ce ? `Listo: "${name}" quedó guardado en tus diseños` : `Cambios guardados en "${name}"`, 'success');
+    }
+    async function cdDelete(id) {
+        const c = cdGet(id); if (!c) return;
+        const ok = await askConfirm(`¿Eliminar el diseño "${c.name}"?\n\nDonde lo estés usando vuelve a "${designInfo(c.base).label}", el diseño en el que se basaba.`, { ok: 'Eliminar', danger: true });
+        if (!ok) return;
+        const st = state.settings;
+        st.customDesigns = cdList().filter(x => x.id !== id);
+        if (st.panelDesign === id) st.panelDesign = c.base;
+        if (st.obsDesign === id) st.obsDesign = c.base;
+        if (obsDesignDraft === id) obsDesignDraft = null;
+        if (st.featDesign === id) st.featDesign = c.base;
+        if ($('cfg-panel-design').value === id) $('cfg-panel-design').value = c.base;
+        if (ce) closeCardEditor();
+        persistSettings();
+        cdApplyUse(null, false, false);
+        showToast(`Se eliminó "${c.name}"`, 'info');
+    }
+    (function initCardEditor() {
+        const m = $('modal-cardedit'); if (!m) return;
+        $('btn-customize-design').addEventListener('click', (e) => { e.stopPropagation(); openCardEditor(); });
+        m.addEventListener('input', () => ceRender());
+        m.addEventListener('change', () => ceRender());
+        m.addEventListener('click', (e) => {
+            const sb = e.target.closest('.seg button');
+            if (sb && m.contains(sb)) setTimeout(ceRender, 0);
+            const tab = e.target.closest('.ce-tab'); if (tab) ceSetView(tab.dataset.v);
+            if (e.target === m) closeCardEditor();
+        });
+        $('btn-ce-close').addEventListener('click', closeCardEditor);
+        $('btn-ce-cancel').addEventListener('click', closeCardEditor);
+        $('btn-ce-new').addEventListener('click', () => ceSave(true));
+        $('btn-ce-save').addEventListener('click', () => ceSave(false));
+        $('btn-ce-delete').addEventListener('click', () => { if (ce && ce.id) cdDelete(ce.id); });
+        $('btn-ce-reset').addEventListener('click', () => { ceFill({}); ceRender(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ce && !document.querySelector('.sd-confirm-overlay')) { e.stopPropagation(); closeCardEditor(); } }, true);
+        window.addEventListener('resize', () => { if (ce) ceFitObs(); });
+    })();
     // ---- Selector visual de diseños: tarjetitas con un dibujo de cada diseño, de a 5 y con flechas ----
     function dzItems(selId) {
-        const list = OBS_DESIGNS.map(d => ({ k: d.k, label: d.label, desc: d.desc }));
+        const list = OBS_DESIGNS.map(d => ({ k: d.k, label: d.label, desc: d.desc })).concat(cdList().map(c => designInfo(c.id)));
         if (selId === 'cfg-panel-design') list.unshift({ k: 'same', label: 'Igual que OBS', desc: 'Usa el mismo diseño que elijas para OBS' });
         return list;
     }
     function dzMini(k) {
+        if (cdGet(k)) return dzMini(designBase(k)).replace('<span class="dzm ', '<span class="dzm dzm-mine ');
         return `<span class="dzm dzm-${k}"><i class="dzm-av"></i><i class="dzm-nick"></i><i class="dzm-amt"></i><i class="dzm-msg"></i></span>`;
     }
     var dzPage;
@@ -6687,13 +6948,15 @@ document.addEventListener('DOMContentLoaded', () => {
         dzPage[sel.id] = pg;
         const view = items.slice(pg * per, pg * per + per);
         box.innerHTML = `<button type="button" class="dz-nav" data-dir="-1" ${pg === 0 ? 'disabled' : ''} aria-label="Anteriores"><i class="fa-solid fa-chevron-left"></i></button>
-            <div class="dz-tiles" style="grid-template-columns:repeat(${per},minmax(0,1fr))">${view.map(d => `<button type="button" class="dz-tile ${d.k === sel.value ? 'active' : ''}" data-k="${d.k}" title="${escapeHTML(d.desc)}">${dzMini(d.k)}<strong>${escapeHTML(d.label)}</strong><small>${escapeHTML(d.desc)}</small></button>`).join('')}</div>
+            <div class="dz-tiles" style="grid-template-columns:repeat(${per},minmax(0,1fr))">${view.map(d => `<button type="button" class="dz-tile ${d.k === sel.value ? 'active' : ''}" data-k="${d.k}" title="${escapeHTML(d.desc)}">${dzMini(d.k)}<strong>${d.custom ? '<i class="fa-solid fa-pen-nib dz-mine-ico"></i> ' : ''}${escapeHTML(d.label)}</strong><small>${escapeHTML(d.desc)}</small>${d.custom ? `<span class="dz-del" data-cd-del="${d.k}" role="button" tabindex="0" title="Eliminar este diseño" aria-label="Eliminar este diseño"><i class="fa-solid fa-trash-can"></i></span>` : ''}</button>`).join('')}</div>
             <button type="button" class="dz-nav" data-dir="1" ${pg >= pages - 1 ? 'disabled' : ''} aria-label="Siguientes"><i class="fa-solid fa-chevron-right"></i></button>
             <div class="dz-dots">${Array.from({ length: pages }, (_, i) => `<i class="${i === pg ? 'on' : ''}" data-pg="${i}"></i>`).join('')}</div>`;
     }
     function syncDzCarousels() { document.querySelectorAll('.dz-carousel').forEach(renderDzCarousel); }
     document.querySelectorAll('.dz-carousel').forEach(box => box.addEventListener('click', (e) => {
         const sel = $(box.dataset.for);
+        const del = e.target.closest('[data-cd-del]');
+        if (del) { e.stopPropagation(); cdDelete(del.dataset.cdDel); return; }
         const nav = e.target.closest('.dz-nav'), dot = e.target.closest('[data-pg]'), tile = e.target.closest('.dz-tile');
         if (nav && !nav.disabled) { dzPage[sel.id] += parseInt(nav.dataset.dir, 10); renderDzCarousel(box); }
         else if (dot) { dzPage[sel.id] = parseInt(dot.dataset.pg, 10); renderDzCarousel(box); }
@@ -6703,13 +6966,14 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderPanelDesignSelect(v) {
         const sel = $('cfg-panel-design');
         if (!sel) return;
-        if (!sel.options.length) sel.innerHTML = '<option value="same">Igual que OBS</option>' + OBS_DESIGNS.map(d => `<option value="${d.k}">${escapeHTML(d.label)}</option>`).join('');
-        sel.value = v === 'same' || OBS_DESIGNS.some(d => d.k === v) ? v : 'tarjeta';
+        sel.innerHTML = '<option value="same">Igual que OBS</option>' + dzItems('').map(d => `<option value="${d.k}">${escapeHTML(d.label)}</option>`).join('');
+        sel.value = v === 'same' || isDesignKey(v) ? v : 'tarjeta';
         const k = sel.value === 'same' ? currentDesign() : sel.value;
-        const d = OBS_DESIGNS.find(x => x.k === k) || OBS_DESIGNS[0];
+        const d = designInfo(k);
         $('pdesign-desc').textContent = (sel.value === 'same' ? 'Ahora: ' + d.label + '. ' : '') + d.desc;
         const box = document.querySelector('.dz-carousel[data-for="cfg-panel-design"]'); if (box) renderDzCarousel(box);
     }
+    state.settings.customDesigns = cleanCustomDesigns(state.settings.customDesigns);
     applyPanelDesign(state.settings.panelDesign);
 
     // ---- Colores de la tarjeta en el panel (fondo, letras y cuánto tapa) ----
@@ -6727,6 +6991,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function applyPanelCard(c) {
         lastPanelCardInput = c || null;
         c = c || { color: state.settings.panelCardColor, text: state.settings.panelCardText, alpha: state.settings.panelCardAlpha };
+        const pc = ceOpen ? ceDraftProps() : panelCdProps;
+        if (pc && (pc.bg || pc.ba >= 0)) c = Object.assign({}, c, pc.bg ? { color: pc.bg } : {}, pc.ba >= 0 ? { alpha: pc.ba } : {});
         const r = document.documentElement;
         if (PANEL_FIXED_COLORS.includes(r.dataset.pdesign)) {
             ['pcard-bg', 'pcard-light', 'pcard-text'].forEach(x => r.classList.remove(x));
@@ -6842,7 +7108,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btn-dz-copy').addEventListener('click', () => {
         const pd = $('cfg-panel-design').value;
         const k = pd === 'same' ? currentDesign() : pd;
-        $('cfg-obs-design').value = OBS_DESIGNS.some(d => d.k === k) ? k : 'tarjeta';
+        $('cfg-obs-design').value = isDesignKey(k) ? k : 'tarjeta';
         $('cfg-obs-design').dispatchEvent(new Event('change', { bubbles: true }));
         $('cfg-obs-theme').value = 'same';
         const f = panelCardForm();
@@ -6864,9 +7130,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const sel = $('cfg-obs-design');
         if (!sel) return;
         const cur = currentDesign();
-        if (!sel.options.length) sel.innerHTML = OBS_DESIGNS.map(d => `<option value="${d.k}">${escapeHTML(d.label)}</option>`).join('');
-        sel.value = cur;
-        const d = OBS_DESIGNS.find(x => x.k === cur) || OBS_DESIGNS[0];
+        sel.innerHTML = dzItems('').map(d => `<option value="${d.k}">${escapeHTML(d.label)}</option>`).join('');
+        sel.value = isDesignKey(cur) ? cur : 'tarjeta';
+        const d = designInfo(sel.value);
         $('design-desc').textContent = d.desc;
         const box = document.querySelector('.dz-carousel[data-for="cfg-obs-design"]'); if (box) renderDzCarousel(box);
     }
@@ -7154,14 +7420,15 @@ document.addEventListener('DOMContentLoaded', () => {
             platformStyle: obsPStyleDraft || state.settings.obsPlatformStyle || 'tag',
             lang: window.SD_LANG === 'en' ? 'en' : 'es',
             textShadow: state.settings.obsTextShadow !== false,
-            design: obsDesignDraft || state.settings.obsDesign || 'tarjeta',
-            // Colores propios de la tarjeta (valen para cualquier diseño y tema)
-            cardColor: lk.obsCardColor || '',
+            design: designBase(obsDesignDraft || state.settings.obsDesign || 'tarjeta'),
+            cd: cdPayload((cdGet(obsDesignDraft || state.settings.obsDesign) || {}).p),
+            // Colores propios de la tarjeta (valen para cualquier diseño y tema); un diseño propio puede traer los suyos
+            cardColor: ((cdGet(obsDesignDraft || state.settings.obsDesign) || {}).p || {}).bg || lk.obsCardColor || '',
             textColor: lk.obsCustomText || '',
-            cardAlpha: (v => v >= 0 && v <= 100 ? v / 100 : null)(cardAlphaDraft != null ? cardAlphaDraft : Number(state.settings.obsCardAlpha)),
+            cardAlpha: (v => v >= 0 && v <= 100 ? v / 100 : null)((p => p && p.ba >= 0 ? p.ba : null)((cdGet(obsDesignDraft || state.settings.obsDesign) || {}).p) ?? (cardAlphaDraft != null ? cardAlphaDraft : Number(state.settings.obsCardAlpha))),
             smoke: [0, 1, 2, 3].includes(state.settings.obsSmoke) ? state.settings.obsSmoke : 2,
             // Cómo se ve la fuente "Destacadas"
-            feat: { design: state.settings.featDesign || 'same', clear: state.settings.featClear !== false, smoke: [0, 1, 2, 3].includes(state.settings.featSmoke) ? state.settings.featSmoke : 2 },
+            feat: { design: state.settings.featDesign && state.settings.featDesign !== 'same' ? designBase(state.settings.featDesign) : 'same', cd: cdPayload((cdGet(state.settings.featDesign) || {}).p), cardColor: ((cdGet(state.settings.featDesign) || {}).p || {}).bg || '', clear: state.settings.featClear !== false, smoke: [0, 1, 2, 3].includes(state.settings.featSmoke) ? state.settings.featSmoke : 2 },
             ts: Date.now()
         };
         lastObsStylePayload = payload;
@@ -8447,6 +8714,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (id === 'enter-seg') setTimeout(() => { const w = $('design-preview') && $('design-preview').contentWindow; try { w.postMessage({ type: 'PREVIEW_ENTER' }, '*'); } catch (err) {} }, 150);
     }));
     ['cfg-obs-step', 'cfg-obs-step-dim', 'cfg-card-corner', 'cfg-card-bg', 'cfg-obs-gap-auto'].forEach(id => $(id).addEventListener('change', changed29));
+    // Botoneras simples: sombra difuminada (marcan cambios sin guardar) y las del editor de diseños (se ven al instante)
+    ['obs-smoke-seg', 'feat-smoke-seg', 'ce-bw', 'ce-rd'].forEach(id => { const g = $(id); if (g) g.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-v]'); if (!b) return;
+        segSet(id, b.dataset.v, Array.from(g.querySelectorAll('button')).map(x => x.dataset.v), b.dataset.v);
+        if (!id.startsWith('ce-')) setSettingsDirty(true);
+    }); });
     $('cfg-obs-gap').addEventListener('input', changed29);
     $('cfg-obs-cardw').addEventListener('input', changed29);
     // Textos de ayuda con la medida que corresponde para la fuente de OBS

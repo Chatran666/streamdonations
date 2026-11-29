@@ -708,6 +708,26 @@
             document.querySelectorAll('.obs-alert').forEach(placeElements);
         }
 
+        // Diseño propio: letras, colores, borde y esquinas (clases + variables en la página)
+        function applyCd(q) {
+            q = q && typeof q === 'object' ? q : {};
+            const el = document.documentElement;
+            const hex = v => /^#[0-9a-fA-F]{6}$/.test(v || '') ? v : '';
+            const font = v => typeof v === 'string' && /^[A-Za-z0-9 ',.-]{1,120}$/.test(v) ? v : '';
+            const n = (v, hi) => { v = parseInt(v, 10); return Number.isFinite(v) && v >= 0 && v <= hi ? v : -1; };
+            const set = (cls, on, vars) => { el.classList.toggle(cls, !!on); Object.entries(vars || {}).forEach(([k, v]) => { if (on) el.style.setProperty(k, v); else el.style.removeProperty(k); }); };
+            const bw = n(q.bw, 6), rd = n(q.rd, 40);
+            set('cd-fn', !!font(q.fn), { '--cd-fn': font(q.fn) });
+            set('cd-fm', !!font(q.fm), { '--cd-fm': font(q.fm) });
+            set('cd-cn', !!hex(q.cn), { '--cd-cn': hex(q.cn) });
+            set('cd-cm', !!hex(q.cm), { '--cd-cm': hex(q.cm) });
+            set('cd-ca', !!hex(q.ca), { '--cd-ca': hex(q.ca) });
+            set('cd-bd', bw >= 0, { '--cd-bw': Math.max(0, bw) + 'px', '--cd-bc': hex(q.bc) || 'currentColor' });
+            set('cd-rd', rd >= 0, { '--cd-rd': Math.max(0, rd) + 'px' });
+            set('cd-up', q.up === true);
+            set('cd-bold', q.bold === true);
+        }
+
         function applyStyle(st) {
             if (!st || (st.ts && st.ts < lastStyleTs)) return;
             {
@@ -724,11 +744,12 @@
             if (FEAT_ZONE && st.feat) {
                 // Destacadas: su diseño y, si se eligió, la tarjeta sin fondo (se ve el juego detrás)
                 st = Object.assign({}, st);
-                if (st.feat.design && st.feat.design !== 'same') st.design = st.feat.design;
+                if (st.feat.design && st.feat.design !== 'same') { st.design = st.feat.design; st.cd = st.feat.cd || null; if (st.feat.cardColor) st.cardColor = st.feat.cardColor; }
                 if (st.feat.clear) { st.cardAlpha = 0; st.obsBg = { type: 'theme' }; st.textShadow = true; }
                 st.filterBar = false; // la barra de plataformas no va en esta fuente
             }
             lastStyleTs = st.ts || Date.now();
+            applyCd(st.cd);
             const sc = Math.min(2.5, Math.max(0.7, parseFloat(st.scale) || 1));
             const fb = !PREVIEW && !WS_MODE && st.filterBar !== false; // la barra es para la ventana "Modo OBS", no para la fuente por link
             const pl = !PREVIEW && Array.isArray(st.platforms) && st.platforms.length ? st.platforms : null;

@@ -484,3 +484,14 @@
 :root[data-design="subtitulo"] .obs-alert .obs-accum, :root[data-design="subtitulo"] .obs-alert .rank-name { text-shadow: none !important; }
 /* Texto con degradé (estilos Arcoíris, Fuego…): la sombra se vería encima del color, así que va sin sombra (el contorno lo pone un filtro) */
 :root .obs-alert .tfx-rainbow, :root .obs-alert .tfx-gradient, :root[data-design] .obs-alert .tfx-rainbow, :root[data-design] .obs-alert .tfx-gradient { text-shadow: none !important; }
+
+/* ===== 3.0 · Diseños propios en OBS (letras, colores, borde y esquinas) ===== */
+html:root.cd-fn.cd-fn .obs-alert .obs-nick > span { font-family: var(--cd-fn) !important; }
+html:root.cd-fm.cd-fm .obs-alert .obs-msg { font-family: var(--cd-fm) !important; }
+html:root.cd-cn.cd-cn .obs-alert .obs-nick > span:not(.tfx) { color: var(--cd-cn) !important; -webkit-text-fill-color: var(--cd-cn); }
+html:root.cd-cm.cd-cm .obs-alert .obs-msg { color: var(--cd-cm) !important; -webkit-text-fill-color: var(--cd-cm); }
+html:root.cd-ca.cd-ca .obs-alert [data-el="amount"]:not(.tfx) { color: var(--cd-ca) !important; -webkit-text-fill-color: var(--cd-ca); }
+html:root.cd-bd.cd-bd .obs-alert { border: var(--cd-bw) solid var(--cd-bc) !important; }
+html:root.cd-rd.cd-rd .obs-alert, html:root.cd-rd.cd-rd .obs-alert .obs-cb { border-radius: var(--cd-rd) !important; clip-path: none !important; -webkit-mask: none !important; mask: none !important; }
+html:root.cd-up.cd-up .obs-alert .obs-nick > span { text-transform: uppercase !important; }
+html:root.cd-bold.cd-bold .obs-alert .obs-nick > span { font-weight: 800 !important; }
