@@ -6676,31 +6676,31 @@ document.addEventListener('DOMContentLoaded', () => {
     // DISEÑOS PROPIOS (3.0): una copia de un diseño con letras, colores, borde y esquinas a gusto.
     // Sirven para el panel y para OBS. Se guardan en la configuración; el original no se toca.
     // ==========================================================================
+    // Todas vienen dentro de la app (lib/fonts): se ven igual en cualquier PC y en OBS
     const CD_FONTS = [
         ['', 'La del diseño', ''],
         ['jakarta', 'Plus Jakarta Sans', "'Plus Jakarta Sans', sans-serif"],
-        ['segoe', 'Segoe UI', "'Segoe UI', 'Plus Jakarta Sans', sans-serif"],
-        ['bahn', 'Bahnschrift', "Bahnschrift, 'Segoe UI', sans-serif"],
-        ['arial', 'Arial', 'Arial, Helvetica, sans-serif'],
-        ['arialblack', 'Arial Black', "'Arial Black', 'Arial Bold', Arial, sans-serif"],
-        ['impact', 'Impact', "Impact, 'Arial Black', sans-serif"],
-        ['franklin', 'Franklin Gothic', "'Franklin Gothic Medium', 'Arial Narrow', Arial, sans-serif"],
-        ['trebuchet', 'Trebuchet MS', "'Trebuchet MS', Arial, sans-serif"],
-        ['verdana', 'Verdana', 'Verdana, Geneva, sans-serif'],
-        ['tahoma', 'Tahoma', 'Tahoma, Geneva, sans-serif'],
-        ['candara', 'Candara', "Candara, 'Segoe UI', sans-serif"],
-        ['georgia', 'Georgia', 'Georgia, serif'],
-        ['times', 'Times New Roman', "'Times New Roman', Times, serif"],
-        ['palatino', 'Palatino', "'Palatino Linotype', 'Book Antiqua', Palatino, serif"],
-        ['constantia', 'Constantia', 'Constantia, Georgia, serif'],
-        ['comic', 'Comic Sans MS', "'Comic Sans MS', 'Comic Sans', cursive"],
-        ['inkfree', 'Ink Free', "'Ink Free', 'Segoe Print', cursive"],
-        ['segoeprint', 'Segoe Print', "'Segoe Print', 'Ink Free', cursive"],
-        ['segoescript', 'Segoe Script', "'Segoe Script', 'Segoe Print', cursive"],
-        ['gabriola', 'Gabriola', "Gabriola, 'Segoe Script', serif"],
-        ['jetbrains', 'JetBrains Mono', "'JetBrains Mono', Consolas, monospace"],
-        ['consolas', 'Consolas', "Consolas, 'Courier New', monospace"],
-        ['courier', 'Courier New', "'Courier New', Courier, monospace"]
+        ['montserrat', 'Montserrat', "'SD Montserrat', sans-serif"],
+        ['poppins', 'Poppins', "'SD Poppins', sans-serif"],
+        ['rajdhani', 'Rajdhani', "'SD Rajdhani', sans-serif"],
+        ['oswald', 'Oswald (angosta)', "'SD Oswald', sans-serif"],
+        ['bebas', 'Bebas Neue (títulos)', "'SD Bebas Neue', sans-serif"],
+        ['anton', 'Anton (impacto)', "'SD Anton', sans-serif"],
+        ['archivo', 'Archivo Black (gruesa)', "'SD Archivo Black', sans-serif"],
+        ['righteous', 'Righteous', "'SD Righteous', sans-serif"],
+        ['orbitron', 'Orbitron (futurista)', "'SD Orbitron', sans-serif"],
+        ['audiowide', 'Audiowide (gamer)', "'SD Audiowide', sans-serif"],
+        ['pressstart', 'Press Start 2P (pixel)', "'SD Press Start 2P', monospace"],
+        ['bangers', 'Bangers (cómic)', "'SD Bangers', cursive"],
+        ['comicneue', 'Comic Neue', "'SD Comic Neue', cursive"],
+        ['marker', 'Permanent Marker (fibrón)', "'SD Permanent Marker', cursive"],
+        ['caveat', 'Caveat (a mano)', "'SD Caveat', cursive"],
+        ['pacifico', 'Pacifico', "'SD Pacifico', cursive"],
+        ['lobster', 'Lobster', "'SD Lobster', cursive"],
+        ['playfair', 'Playfair Display (elegante)', "'SD Playfair Display', serif"],
+        ['merriweather', 'Merriweather', "'SD Merriweather', serif"],
+        ['lora', 'Lora', "'SD Lora', serif"],
+        ['jetbrains', 'JetBrains Mono (código)', "'JetBrains Mono', monospace"]
     ];
     const CD_MAX = 30;
     let panelCdProps = null, ceOpen = false;

@@ -7,3 +7,35 @@
 @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2'); }
 @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2'); }
 @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 800; font-display: swap; src: url('fonts/jetbrains-mono-latin-800-normal.woff2') format('woff2'); }
+
+/* Letras para los diseños propios (3.0). Vienen dentro de la app: licencias en fonts/extra/LICENSE-*.txt (SIL OFL 1.1; Permanent Marker: Apache 2.0) */
+@font-face { font-family: 'SD Montserrat'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/montserrat-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Montserrat'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/extra/montserrat-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Poppins'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/poppins-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Poppins'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/extra/poppins-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Oswald'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/oswald-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Oswald'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/extra/oswald-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Bebas Neue'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/bebas-neue-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Anton'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/anton-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Archivo Black'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/archivo-black-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Merriweather'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/merriweather-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Merriweather'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/extra/merriweather-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Playfair Display'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/playfair-display-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Playfair Display'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/extra/playfair-display-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Lora'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/lora-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Lora'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/extra/lora-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Pacifico'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/pacifico-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Caveat'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/caveat-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Caveat'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/extra/caveat-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Permanent Marker'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/permanent-marker-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Bangers'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/bangers-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Comic Neue'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/comic-neue-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Comic Neue'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/extra/comic-neue-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Press Start 2P'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/press-start-2p-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Orbitron'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/orbitron-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Orbitron'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/extra/orbitron-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Rajdhani'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/rajdhani-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Rajdhani'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/extra/rajdhani-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Audiowide'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/audiowide-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Lobster'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/lobster-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'SD Righteous'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/extra/righteous-latin-400-normal.woff2') format('woff2'); }
