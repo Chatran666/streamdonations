@@ -3586,3 +3586,5 @@ html:root.cd-bold.cd-bold .donation-card .donor-nick-text { font-weight: 800 !im
 .btn-danger-outline:hover { background: rgba(248,113,113,.12); }
 @media (max-width: 900px) { .ce-body { grid-template-columns: 1fr; overflow: auto; } .ce-menu { border-left: 0; border-top: 1px solid rgba(127,127,127,.2); overflow: visible; } .ce-panel { zoom: 1; } }
 .ce-group .seg button { padding: 6px 9px; font-size: .8rem; }
+html:root.cd-ns.cd-ns .donation-card .donor-nick-text { zoom: var(--cd-ns); }
+html:root.cd-ms.cd-ms .donation-card .card-message { zoom: var(--cd-ms); }

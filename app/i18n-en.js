@@ -1358,6 +1358,8 @@ window.SD_I18N_EN = {
     'Caveat (a mano)': 'Caveat (handwritten)',
     'Playfair Display (elegante)': 'Playfair Display (elegant)',
     'JetBrains Mono (código)': 'JetBrains Mono (code)',
+    'Tamaño nombre': 'Name size',
+    'Tamaño mensaje': 'Message size',
     'Modo experto': 'Expert mode', 'Muestra todas las opciones (filtros, destacar, transparencias, efectos…)': 'Shows every option (filters, highlight, transparency, effects…)',
     'Tenés ajustes avanzados funcionando:': 'You have advanced settings running:', 'Siguen activos aunque no se vean.': 'They stay on even if hidden.', 'Ver todo': 'Show all',
     'Primeros pasos': 'First steps', 'Tres pasos y queda lista para tu directo.': 'Three steps and it is ready for your stream.',

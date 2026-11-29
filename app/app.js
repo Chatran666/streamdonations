@@ -6720,7 +6720,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const font = v => CD_FONTS.some(f => f[0] === v) ? v : '';
         const int = (v, lo, hi) => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= lo && n <= hi ? n : -1; };
         return { fn: font(p.fn), fm: font(p.fm), cn: hex6(p.cn), cm: hex6(p.cm), ca: hex6(p.ca), bg: hex6(p.bg), ba: int(p.ba, 0, 100),
-            bc: hex6(p.bc), bw: int(p.bw, 0, 6), rd: int(p.rd, 0, 40), up: p.up === true, bold: p.bold === true };
+            bc: hex6(p.bc), bw: int(p.bw, 0, 6), rd: int(p.rd, 0, 40), up: p.up === true, bold: p.bold === true,
+            ns: (n => n >= 70 && n <= 160 ? n : 100)(int(p.ns, 70, 160)), ms: (n => n >= 70 && n <= 160 ? n : 100)(int(p.ms, 70, 160)) };
     }
     function cleanCustomDesigns(list) {
         const seen = new Set();
@@ -6732,7 +6733,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function cdPayload(p) {
         if (!p) return null;
         const f = k => (CD_FONTS.find(x => x[0] === k) || CD_FONTS[0])[2];
-        return { fn: f(p.fn), fm: f(p.fm), cn: p.cn, cm: p.cm, ca: p.ca, bc: p.bc, bw: p.bw, rd: p.rd, up: p.up, bold: p.bold };
+        return { fn: f(p.fn), fm: f(p.fm), cn: p.cn, cm: p.cm, ca: p.ca, bc: p.bc, bw: p.bw, rd: p.rd, up: p.up, bold: p.bold, ns: p.ns || 100, ms: p.ms || 100 };
     }
     // Aplica las letras, colores, borde y esquinas sobre la página (clases + variables)
     function applyCdTo(el, p) {
@@ -6747,6 +6748,8 @@ document.addEventListener('DOMContentLoaded', () => {
         set('cd-rd', q.rd >= 0, { '--cd-rd': (q.rd || 0) + 'px' });
         set('cd-up', !!q.up);
         set('cd-bold', !!q.bold);
+        set('cd-ns', q.ns && q.ns !== 100, { '--cd-ns': String((q.ns || 100) / 100) });
+        set('cd-ms', q.ms && q.ms !== 100, { '--cd-ms': String((q.ms || 100) / 100) });
     }
 
     // ---- Editor "Personalizar" ----
@@ -6760,7 +6763,8 @@ document.addEventListener('DOMContentLoaded', () => {
             cn: auto('ce-cn-auto') ? '' : v('ce-cn'), cm: auto('ce-cm-auto') ? '' : v('ce-cm'), ca: auto('ce-ca-auto') ? '' : v('ce-ca'),
             bg: auto('ce-bg-auto') ? '' : v('ce-bg'), ba: auto('ce-ba-auto') ? -1 : parseInt(v('ce-ba'), 10),
             bc: v('ce-bc'), bw: parseInt($('ce-bw').dataset.v, 10), rd: parseInt($('ce-rd').dataset.v, 10),
-            up: $('ce-up').checked, bold: $('ce-bold').checked
+            up: $('ce-up').checked, bold: $('ce-bold').checked,
+            ns: parseInt(v('ce-ns'), 10), ms: parseInt(v('ce-ms'), 10)
         });
     }
     function ceFill(p) {
@@ -6775,12 +6779,14 @@ document.addEventListener('DOMContentLoaded', () => {
         segSet('ce-bw', String(p.bw), ['-1', '0', '1', '2', '3', '4'], '-1');
         segSet('ce-rd', String(p.rd), ['-1', '0', '8', '16', '28'], '-1');
         $('ce-up').checked = p.up; $('ce-bold').checked = p.bold;
+        $('ce-ns').value = p.ns; $('ce-ms').value = p.ms;
         ceSyncUi();
     }
     function ceSyncUi() {
         ['ce-cn', 'ce-cm', 'ce-ca', 'ce-bg'].forEach(id => $(id).disabled = $(id + '-auto').checked);
         $('ce-ba').disabled = $('ce-ba-auto').checked;
         $('lbl-ce-ba').textContent = $('ce-ba-auto').checked ? 'Auto' : $('ce-ba').value + '%';
+        $('lbl-ce-ns').textContent = $('ce-ns').value + '%'; $('lbl-ce-ms').textContent = $('ce-ms').value + '%';
         $('ce-bc').disabled = $('ce-bw').dataset.v === '-1' || $('ce-bw').dataset.v === '0';
         const fixed = PANEL_FIXED_COLORS.includes($('ce-base').value);
         $('ce-fixed-note').classList.toggle('hidden', !fixed);

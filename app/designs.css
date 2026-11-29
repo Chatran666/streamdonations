@@ -495,3 +495,5 @@ html:root.cd-bd.cd-bd .obs-alert { border: var(--cd-bw) solid var(--cd-bc) !impo
 html:root.cd-rd.cd-rd .obs-alert, html:root.cd-rd.cd-rd .obs-alert .obs-cb { border-radius: var(--cd-rd) !important; clip-path: none !important; -webkit-mask: none !important; mask: none !important; }
 html:root.cd-up.cd-up .obs-alert .obs-nick > span { text-transform: uppercase !important; }
 html:root.cd-bold.cd-bold .obs-alert .obs-nick > span { font-weight: 800 !important; }
+html:root.cd-ns.cd-ns .obs-alert .obs-nick > span { zoom: var(--cd-ns); }
+html:root.cd-ms.cd-ms .obs-alert .obs-msg { zoom: var(--cd-ms); }

@@ -726,6 +726,9 @@
             set('cd-rd', rd >= 0, { '--cd-rd': Math.max(0, rd) + 'px' });
             set('cd-up', q.up === true);
             set('cd-bold', q.bold === true);
+            const sz = v => { v = parseInt(v, 10); return v >= 70 && v <= 160 ? v : 100; };
+            set('cd-ns', sz(q.ns) !== 100, { '--cd-ns': String(sz(q.ns) / 100) });
+            set('cd-ms', sz(q.ms) !== 100, { '--cd-ms': String(sz(q.ms) / 100) });
         }
 
         function applyStyle(st) {
