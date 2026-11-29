@@ -11,11 +11,15 @@
     #splash { position: fixed; inset: 0; z-index: 100000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; color: #fff; pointer-events: none;
         background: radial-gradient(circle at 50% 38%, #2a1b5c 0%, #0d1020 62%); font-family: 'Outfit', 'Inter', 'Segoe UI', sans-serif; transition: opacity 0.35s ease; animation: splash-bye 0.4s 6s forwards; }
     #splash.out { opacity: 0; }
-    #splash .splash-logo { position: relative; }
-    #splash .splash-ver { position: absolute; top: -20px; right: -52px; transform: rotate(14deg); padding: 4px 11px 5px; border-radius: 9px; font-style: normal; font-weight: 900; font-size: 0.95rem; letter-spacing: 0.5px; color: #fff;
-        background: linear-gradient(135deg, #8B5CF6, #EC4899); border: 2px solid #0d1020; box-shadow: 0 6px 18px rgba(236, 72, 153, 0.45); animation: splash-ver 0.45s 0.25s cubic-bezier(.2, 1.5, .4, 1) both; }
-    @keyframes splash-ver { from { opacity: 0; transform: rotate(-20deg) scale(0.3); } to { opacity: 1; transform: rotate(14deg) scale(1); } }
-    @media (prefers-reduced-motion: reduce) { #splash .splash-ver { animation: none; } }
+    /* Versión: letra con degradé de los colores del logo, inclinada, con brillo que pasa */
+    #splash .splash-ver { position: relative; display: inline-block; margin-top: -10px; font-style: normal; font-family: 'SD Righteous', 'Plus Jakarta Sans', sans-serif; font-size: 2.1rem; line-height: 1; letter-spacing: 1px;
+        transform: rotate(-7deg); background: linear-gradient(100deg, #A78BFA 0%, #EC4899 45%, #FBBF24 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+        filter: drop-shadow(0 0 10px rgba(236, 72, 153, 0.55)) drop-shadow(0 2px 0 rgba(0, 0, 0, 0.35)); animation: splash-ver 0.5s 0.2s cubic-bezier(.2, 1.5, .4, 1) both; }
+    #splash .splash-ver::after { content: attr(data-text); position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.95) 50%, transparent 65%) -150% 0 / 250% 100% no-repeat;
+        -webkit-background-clip: text; background-clip: text; color: transparent; animation: splash-shine 1.6s 0.7s ease-in-out infinite; }
+    @keyframes splash-ver { from { opacity: 0; transform: rotate(-7deg) scale(0.4); } to { opacity: 1; transform: rotate(-7deg) scale(1); } }
+    @keyframes splash-shine { 0% { background-position: -150% 0; } 60%, 100% { background-position: 150% 0; } }
+    @media (prefers-reduced-motion: reduce) { #splash .splash-ver, #splash .splash-ver::after { animation: none; } }
     #splash img { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 14px 48px rgba(139, 92, 246, 0.55); animation: splash-in 0.3s ease both; }
     #splash strong { font-size: 2.6rem; font-weight: 800; letter-spacing: -1px; animation: splash-in 0.3s 0.04s ease both; }
     #splash span { font-size: 1.05rem; color: #c9c4e8; animation: splash-in 0.3s 0.08s ease both; }
@@ -35,8 +39,9 @@
 </head>
 <body>
     <div id="splash" aria-hidden="true">
-        <div class="splash-logo"><img src="icon.png" alt=""><em class="splash-ver">V 3.0</em></div>
+        <img src="icon.png" alt="">
         <strong>StreamDonations</strong>
+        <em class="splash-ver" data-text="v3.0">v3.0</em>
         <span>Todas las donaciones de tu stream, en un solo lugar</span>
         <div class="splash-chips"><b style="background:#F59E0B;color:#000">Ceneka</b><b style="background:#CC0000">YouTube</b><b style="background:#9146FF">Twitch</b><b style="background:#53FC18;color:#000">Kick</b></div>
     </div>
