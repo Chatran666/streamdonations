@@ -1,3 +1,11 @@
+Novedades de la 3.0.0:
+- Nuevo: diseños propios. En Opciones → Diseño tocá "Personalizar" para cambiar letras (22 incluidas), tamaño, colores, fondo, borde y esquinas, y guardalo como un diseño tuyo para el panel y OBS. Los podés editar o eliminar cuando quieras.
+- Destacadas reconoce a quien dona por Ceneka por el mail con el que paga, aunque cambie el nombre (el mail no se guarda ni se muestra).
+- La fuente de OBS por link ya no muestra la barra de plataformas arriba.
+- Ahora se puede elegir la intensidad de la sombra difuminada (Nada, Suave, Media o Fuerte).
+- Nueva pantalla de inicio con la versión.
+- Corrección de errores y mejoras.
+
 Novedades de la 2.11.0:
 - Nuevo: segunda fuente de OBS "Destacadas". Ponela en otro lugar de la pantalla y muestra las donaciones desde el monto que elijas o de las personas que marques (tocando su nombre → "Mandar siempre a Destacadas"). Esas también siguen saliendo en la fuente de siempre.
 - Destacadas tiene su propio diseño, efecto y la opción "Tarjeta sin fondo" para que se vea el juego detrás.
