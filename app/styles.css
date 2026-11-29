@@ -3520,3 +3520,4 @@ select option, select optgroup { background-color: var(--modal-bg, #121722); col
 .fx-status.warn { background: rgba(245,158,11,.12); color: #FBBF24; }
 :root[data-mode="light"] .fx-status.ok { color: #15803D; } :root[data-mode="light"] .fx-status.warn { color: #92400E; }
 .fx-dim { opacity: .6; }
+.feat-by { font-style: normal; font-size: .75em; opacity: .75; padding: 1px 6px; border-radius: 6px; background: rgba(127,127,127,.18); }

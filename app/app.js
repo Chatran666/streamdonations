@@ -48,7 +48,8 @@ document.addEventListener('DOMContentLoaded', () => {
             avatar,
             isTest: !!d.isTest,
             ...(d.blocked ? { blocked: true } : {}),
-            ...(d.saved ? { saved: true } : {})
+            ...(d.saved ? { saved: true } : {}),
+            ...(typeof d.mailH === 'string' && /^[0-9a-f]{64}$/.test(d.mailH) ? { mailH: d.mailH } : {})
         };
     }
 
@@ -127,7 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
             fxEnabled: false, fxMin: 10000, fxType: 'pulse', fxColor: '#FFD700', fxPanel: true, fxObs: true,
             fxStyle: 'arcoiris', // estilo para las donaciones grandes
             // Segunda fuente de OBS: "Destacadas" (las grandes y las de las personas que elijas)
-            featOn: false, featMin: 0, featUsers: [], featDesign: 'same', featClear: true, featSmoke: 2, featStyle: 'arcoiris',
+            featOn: false, featMin: 0, featUsers: [], featMails: [], // featMails: [{ h: huella del mail, n: nombre para mostrar }] (Ceneka) featDesign: 'same', featClear: true, featSmoke: 2, featStyle: 'arcoiris',
             styles: null, // se llenan con los estilos de fábrica al cargar
             // Rangos de donadores (por lo donado en los últimos N días)
             // Color del monto según cuánto donó
@@ -375,6 +376,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (state.settings.fxStyle && !state.settings.styles.some(x => x.id === state.settings.fxStyle)) state.settings.fxStyle = '';
         if (state.settings.featStyle && !state.settings.styles.some(x => x.id === state.settings.featStyle)) state.settings.featStyle = '';
         if (!Array.isArray(state.settings.featUsers)) state.settings.featUsers = [];
+        state.settings.featMails = (Array.isArray(state.settings.featMails) ? state.settings.featMails : []).filter(x => x && /^[0-9a-f]{64}$/.test(x.h)).map(x => ({ h: x.h, n: String(x.n || '').slice(0, 80) })).slice(0, 200);
         state.settings.ranks = cleanRanks(state.settings.ranks);
         state.settings.amtColors = cleanAmtColors(state.settings.amtColors);
         state.settings.obsLayout = cleanObsLayout(state.settings.obsLayout);
@@ -591,6 +593,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function isFeatured(d) {
         const st = state.settings;
         if (!d || !st.featOn || d.blocked) return false;
+        if (!d.isTest && d.mailH && (st.featMails || []).some(x => x && x.h === d.mailH)) return true;
         if (!d.isTest && (st.featUsers || []).some(n => nickKey(n) === nickKey(d.nick))) return true;
         const min = parseFloat(st.featMin) || 0;
         if (min <= 0) return false;
@@ -2746,7 +2749,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <label class="um-row"><span><i class="fa-solid fa-crown"></i> Rango a mano</span>
                 <select id="um-rank">${manual.length ? '<option value="-1">Ninguno</option>' + manual.map(x => `<option value="${x.i}"${cur && cur.i === x.i ? ' selected' : ''}>${escapeHTML(x.r.name)}</option>`).join('') : '<option value="-1">Creá uno en Opciones → Diseño → Destacar</option>'}</select></label>
             ${!state.settings.ranksEnabled && manual.length ? '<small class="pane-note">Los rangos están apagados en Opciones → Diseño → Destacar.</small>' : ''}
-            ${state.settings.featOn && !test ? `<button type="button" class="um-btn" id="um-feat"><i class="fa-solid fa-star"></i> ${(state.settings.featUsers || []).some(n => nickKey(n) === key) ? 'Quitar de Destacadas' : 'Mandar siempre a Destacadas'}</button>` : ''}
+            ${state.settings.featOn && !test ? `<button type="button" class="um-btn" id="um-feat"><i class="fa-solid fa-star"></i> ${(item.mailH ? (state.settings.featMails || []).some(x => x.h === item.mailH) : (state.settings.featUsers || []).some(n => nickKey(n) === key)) ? 'Quitar de Destacadas' : 'Mandar siempre a Destacadas'}</button>` : ''}
             <button type="button" class="um-btn" id="um-filter"><i class="fa-solid fa-magnifying-glass"></i> Ver sus donaciones</button>
             <button type="button" class="um-btn${blk ? '' : ' danger'}" id="um-block"><i class="fa-solid fa-user-slash"></i> ${blk ? 'Desbloquear' : 'Bloquear'}</button>`;
         if (menu.parentElement !== document.body) document.body.appendChild(menu);
@@ -2767,7 +2770,7 @@ document.addEventListener('DOMContentLoaded', () => {
             closeUserMenu();
         });
         const ft = $('um-feat');
-        if (ft) ft.addEventListener('click', () => { toggleFeatUser(item.nick); closeUserMenu(); });
+        if (ft) ft.addEventListener('click', () => { toggleFeatUser(item.nick, item); closeUserMenu(); });
         const fb = $('um-filter');
         if (fb) fb.addEventListener('click', () => { els.inputSearch.value = item.nick; state.filter.search = item.nick; render(); closeUserMenu(); els.inputSearch.focus(); });
         const bb = $('um-block');
@@ -3540,7 +3543,38 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!item.amount) return;
         if (!opts.recovered && isCrossServiceDuplicate(item.platform, item.nick, item.amount)) return;
         addDonation({ ...item, id: donationId, timestamp: opts.timestamp || Date.now(), recovered: !!opts.recovered });
+        if (a.type === 'tip' && conn && donationId) cenekaMailLookup(donationId, a, conn);
         return true;
+    }
+
+    // ---- Ceneka: reconocer a quien dona por su mail (sin guardar el mail) ----
+    // StreamElements no manda el mail en el aviso en vivo, pero sí en el detalle de la donación.
+    // De ese mail se guarda solo una huella (SHA-256): sirve para reconocerlo, no para leerlo.
+    async function mailHash(email) {
+        const e = String(email || '').trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || !(window.crypto && crypto.subtle)) return '';
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('streamdonations:' + e));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    async function cenekaMailLookup(donationId, a, conn) {
+        try {
+            const tipId = a.data && a.data.tipId, ch = a.channel;
+            if (!conn.token || !/^[0-9a-f]{24}$/i.test(tipId || '') || !/^[0-9a-f]{24}$/i.test(ch || '')) return;
+            const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+            const res = await fetch(`https://api.streamelements.com/kappa/v2/tips/${ch}/${tipId}`, { headers: { Authorization: 'Bearer ' + conn.token, Accept: 'application/json' }, signal: ctl.signal });
+            clearTimeout(t);
+            if (!res.ok) return;
+            const j = await res.json();
+            const h = await mailHash(j && j.donation && j.donation.user && j.donation.user.email);
+            if (!h) return;
+            const d = state.donations.find(x => x.id === donationId);
+            if (!d) return;
+            const was = isFeatured(d);
+            d.mailH = h;
+            saveDonationsToStorage();
+            // Si por el mail resulta destacada, se manda solo a la fuente Destacadas (en la de siempre ya está)
+            if (!was && isFeatured(d) && !d.isRead) obsWsSend({ type: 'NEW_DONATION', data: Object.assign(overlayPayload(d), { featOnly: true }) });
+        } catch (e) {}
     }
 
     function openSE(channel, index) {
@@ -5323,12 +5357,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Si cambian las opciones de links o de mensajes en OBS, se actualizan las alertas que ya están en pantalla
     // ---- Formulario de la fuente "Destacadas" ----
-    let featUsersDraft = [];
+    let featUsersDraft = [], featMailsDraft = [];
     function renderFeatUsers() {
         const w = $('feat-users'); if (!w) return;
-        w.innerHTML = featUsersDraft.length
-            ? featUsersDraft.map((n, i) => `<span class="feat-user"><i class="fa-solid fa-star"></i> ${escapeHTML(n)}<button type="button" data-feat-del="${i}" title="Quitar" aria-label="Quitar"><i class="fa-solid fa-xmark"></i></button></span>`).join('')
-            : '<span class="pane-note">Nadie todavía.</span>';
+        const chips = featUsersDraft.map((n, i) => `<span class="feat-user"><i class="fa-solid fa-star"></i> ${escapeHTML(n)}<button type="button" data-feat-del="${i}" title="Quitar" aria-label="Quitar"><i class="fa-solid fa-xmark"></i></button></span>`)
+            .concat(featMailsDraft.map((x, i) => `<span class="feat-user" title="Se reconoce por el mail con el que paga (el mail no se guarda)"><i class="fa-solid fa-star"></i> ${escapeHTML(x.n || 'Ceneka')} <em class="feat-by">Ceneka · por mail</em><button type="button" data-feat-mdel="${i}" title="Quitar" aria-label="Quitar"><i class="fa-solid fa-xmark"></i></button></span>`));
+        w.innerHTML = chips.length ? chips.join('') : '<span class="pane-note">Nadie todavía.</span>';
     }
     function fillFeatForm(st) {
         $('cfg-feat-on').checked = !!st.featOn;
@@ -5340,6 +5374,7 @@ document.addEventListener('DOMContentLoaded', () => {
         segSet('feat-smoke-seg', String([0, 1, 2, 3].includes(st.featSmoke) ? st.featSmoke : 2), ['0', '1', '2', '3'], '2');
         $('feat-smoke-row').classList.toggle('fx-dim', st.featClear === false);
         featUsersDraft = (st.featUsers || []).slice();
+        featMailsDraft = (st.featMails || []).map(x => ({ ...x }));
         renderFeatUsers();
         $('feat-box').classList.toggle('feat-off', !st.featOn);
     }
@@ -5354,6 +5389,8 @@ document.addEventListener('DOMContentLoaded', () => {
         $('btn-feat-user-add').addEventListener('click', add);
         inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
         $('feat-users').addEventListener('click', e => {
+            const m = e.target.closest('[data-feat-mdel]');
+            if (m) { featMailsDraft.splice(parseInt(m.dataset.featMdel), 1); renderFeatUsers(); $('feat-users').dispatchEvent(new Event('change', { bubbles: true })); return; }
             const b = e.target.closest('[data-feat-del]'); if (!b) return;
             featUsersDraft.splice(parseInt(b.dataset.featDel), 1); renderFeatUsers();
             $('feat-users').dispatchEvent(new Event('change', { bubbles: true }));
@@ -5362,8 +5399,15 @@ document.addEventListener('DOMContentLoaded', () => {
         $('cfg-feat-clear').addEventListener('change', () => $('feat-smoke-row').classList.toggle('fx-dim', !$('cfg-feat-clear').checked));
     })();
     // Desde el menú del nombre: agrega o quita a alguien de Destacadas (se guarda en el momento)
-    function toggleFeatUser(nick) {
+    function toggleFeatUser(nick, item) {
         const st = state.settings, k = nickKey(nick);
+        if (item && item.mailH) {
+            const hasM = (st.featMails || []).some(x => x.h === item.mailH);
+            st.featMails = hasM ? st.featMails.filter(x => x.h !== item.mailH) : (st.featMails || []).concat([{ h: item.mailH, n: String(nick).slice(0, 80) }]);
+            persistSettings(); obsWsSyncAll();
+            showToast(hasM ? `${escapeHTML(nick)} ya no va siempre a Destacadas` : `${escapeHTML(nick)} va a salir siempre en Destacadas`, 'success');
+            return;
+        }
         const has = (st.featUsers || []).some(n => nickKey(n) === k);
         st.featUsers = has ? st.featUsers.filter(n => nickKey(n) !== k) : (st.featUsers || []).concat([String(nick).slice(0, 80)]);
         persistSettings();
@@ -5440,15 +5484,16 @@ document.addEventListener('DOMContentLoaded', () => {
         st.fxMin = Math.max(0, parseFloat($('cfg-fx-min').value) || 0);
         st.styles = cleanStyles(stylesDraft);
         st.fxStyle = st.styles.some(x => x.id === $('cfg-fx-style').value) ? $('cfg-fx-style').value : '';
-        const featBefore = JSON.stringify([st.featOn, st.featMin, st.featUsers, st.featDesign, st.featClear, st.featSmoke, st.featStyle]);
+        const featBefore = JSON.stringify([st.featOn, st.featMin, st.featUsers, st.featMails, st.featDesign, st.featClear, st.featSmoke, st.featStyle]);
         st.featOn = $('cfg-feat-on').checked;
         st.featMin = Math.max(0, parseFloat($('cfg-feat-min').value) || 0);
         st.featUsers = featUsersDraft.slice(0, 200);
+        st.featMails = featMailsDraft.slice(0, 200);
         st.featDesign = $('cfg-feat-design').value === 'same' || OBS_DESIGNS.some(d => d.k === $('cfg-feat-design').value) ? $('cfg-feat-design').value : 'same';
         st.featClear = $('cfg-feat-clear').checked;
         st.featSmoke = Math.max(0, Math.min(3, parseInt($('feat-smoke-seg').dataset.v) || 0));
         st.featStyle = st.styles.some(x => x.id === $('cfg-feat-style').value) ? $('cfg-feat-style').value : '';
-        const featChanged = JSON.stringify([st.featOn, st.featMin, st.featUsers, st.featDesign, st.featClear, st.featSmoke, st.featStyle]) !== featBefore;
+        const featChanged = JSON.stringify([st.featOn, st.featMin, st.featUsers, st.featMails, st.featDesign, st.featClear, st.featSmoke, st.featStyle]) !== featBefore;
         st.fxPanel = $('cfg-fx-panel').checked;
         st.fxObs = $('cfg-fx-obs').checked;
         st.obsLayout = readObsLayoutForm();
