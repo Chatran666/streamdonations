@@ -1,3 +1,10 @@
+Novedades de la 3.0.2:
+- "Replicar en OBS" ahora también copia el monto mínimo y el orden por monto (mayor o menor primero).
+- Con "Replicar en OBS" y "Opacar las demás", la donación que abrís en el panel queda destacada en OBS.
+- Con "Leer siguiente", la donación se queda en OBS destacada mientras la voz la lee y se va al terminar.
+- Las donaciones que restaurás a pendientes vuelven a aparecer en OBS, en su lugar.
+- Corrección de errores y mejoras.
+
 Novedades de la 3.0.1:
 - Vuelve la barra de plataformas a la fuente de OBS por link: tu público ve lo mismo que filtrás.
 - Nuevo botón "Replicar en OBS" en el panel: lo que filtres (plataforma y orden) se ve igual en OBS, sin tocar nada adentro de OBS.
