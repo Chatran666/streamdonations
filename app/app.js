@@ -196,6 +196,7 @@ document.addEventListener('DOMContentLoaded', () => {
             obsDelayOn: false, obsDelay: 5, // Retraso antes de mostrar en OBS (para descartar a tiempo)
             lite: false, // Modo liviano: sin efectos ni animaciones decorativas, voz de Windows
             obsExit: 'fade', // Cómo se va de OBS al marcarla leída
+            obsAck: 'design', // Toque al marcarla leída: color del diseño, de la plataforma, blanco o nada
             obsEnter: 'pop', // Cómo aparece en OBS
             readIcon: 'check', // Ícono de "leído": tilde u ojo
             obsStep: false, obsStepDim: true, // Leer de a una con la rueda en la ventana OBS
@@ -5203,6 +5204,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('row-obs-delay').classList.toggle('hidden', !st.obsDelayOn);
         $('cfg-lite').checked = !!st.lite;
         setExitChoice(st.obsExit || 'fade');
+        segSet('ack-seg', ['design', 'platform', 'white', 'off'].includes(st.obsAck) ? st.obsAck : 'design', ['design', 'platform', 'white', 'off'], 'design');
         load29Form(st);
         segSet('stats-mode-seg', st.statsMode, ['normal', 'compact', 'hidden'], 'normal');
         $('cfg-stats-size').value = Math.min(150, Math.max(70, Number(st.statsSize) || 100));
@@ -5482,6 +5484,7 @@ document.addEventListener('DOMContentLoaded', () => {
         st.obsDelay = parseInt($('cfg-obs-delay').value, 10) || 5;
         st.lite = $('cfg-lite').checked;
         st.obsExit = EXIT_TYPES.includes($('exit-seg').dataset.v) ? $('exit-seg').dataset.v : 'fade';
+        st.obsAck = ['design', 'platform', 'white', 'off'].includes($('ack-seg').dataset.v) ? $('ack-seg').dataset.v : 'design';
         save29Form(st);
         st.statsMode = $('stats-mode-seg').dataset.v || 'normal'; st.statsSize = Number($('cfg-stats-size').value) || 100;
         applyStatsLook(); updateStats();
@@ -7442,6 +7445,7 @@ document.addEventListener('DOMContentLoaded', () => {
             themeOwn: !!(lk.obsTheme && lk.obsTheme !== 'same'),
             lite: !els.modalSettings.classList.contains('hidden') && $('cfg-lite') ? $('cfg-lite').checked : !!state.settings.lite,
             exitFx: !els.modalSettings.classList.contains('hidden') && $('exit-seg').dataset.v ? $('exit-seg').dataset.v : (state.settings.obsExit || 'fade'),
+            ack: !els.modalSettings.classList.contains('hidden') && $('ack-seg').dataset.v ? $('ack-seg').dataset.v : (state.settings.obsAck || 'design'),
             ...style29(),
             filterBar: state.settings.obsFilterBar !== false,
             platforms: visiblePlatforms(),
@@ -8765,6 +8769,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }));
     ['cfg-obs-step', 'cfg-obs-step-dim', 'cfg-card-corner', 'cfg-card-bg', 'cfg-obs-gap-auto'].forEach(id => $(id).addEventListener('change', changed29));
     // Botoneras simples: sombra difuminada (marcan cambios sin guardar) y las del editor de diseños (se ven al instante)
+    $('ack-seg').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-v]'); if (!b) return;
+        segSet('ack-seg', b.dataset.v, ['design', 'platform', 'white', 'off'], 'design');
+        setSettingsDirty(true); sendObsStyle();
+        if (dzSide !== 'obs') setDzSide('obs');
+        setTimeout(() => { const w = $('design-preview') && $('design-preview').contentWindow; try { w.postMessage({ type: 'PREVIEW_EXIT' }, '*'); } catch (err) {} }, 120);
+    });
     ['obs-smoke-seg', 'feat-smoke-seg', 'ce-bw', 'ce-rd'].forEach(id => { const g = $(id); if (g) g.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-v]'); if (!b) return;
         segSet(id, b.dataset.v, Array.from(g.querySelectorAll('button')).map(x => x.dataset.v), b.dataset.v);

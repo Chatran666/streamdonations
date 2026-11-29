@@ -497,3 +497,23 @@ html:root.cd-up.cd-up .obs-alert .obs-nick > span { text-transform: uppercase !i
 html:root.cd-bold.cd-bold .obs-alert .obs-nick > span { font-weight: 800 !important; }
 html:root.cd-ns.cd-ns .obs-alert .obs-nick > span { zoom: var(--cd-ns); }
 html:root.cd-ms.cd-ms .obs-alert .obs-msg { zoom: var(--cd-ms); }
+
+/* ===== Toque de "leída" (3.0.1): destello corto con el color del diseño antes de que la tarjeta se vaya ===== */
+.obs-alert.obs-ack { --ack: var(--obs-accent, #8B5CF6); outline: 2px solid var(--ack) !important; outline-offset: 2px; animation: obs-ack-card .26s ease-out both !important; }
+html:root.cd-bd .obs-alert.obs-ack { --ack: var(--cd-bc, var(--obs-accent, #8B5CF6)); }
+:root[data-ack="platform"] .obs-alert.obs-ack[data-platform="ceneka"], :root[data-ack="platform"] .obs-alert.obs-ack:not([data-platform]) { --ack: #F59E0B; }
+:root[data-ack="platform"] .obs-alert.obs-ack[data-platform="youtube"] { --ack: #FF0033; }
+:root[data-ack="platform"] .obs-alert.obs-ack[data-platform="twitch"] { --ack: #9146FF; }
+:root[data-ack="platform"] .obs-alert.obs-ack[data-platform="kick"] { --ack: #53FC18; }
+:root[data-ack="white"] .obs-alert.obs-ack { --ack: #FFFFFF; }
+.obs-alert.obs-ack .obs-btn-dismiss { background: var(--ack) !important; border-color: var(--ack) !important; color: #fff !important; animation: obs-ack-btn .26s cubic-bezier(.2, 1.6, .4, 1) both; }
+:root[data-ack="white"] .obs-alert.obs-ack .obs-btn-dismiss, :root[data-ack="platform"] .obs-alert.obs-ack[data-platform="kick"] .obs-btn-dismiss { color: #111 !important; }
+.obs-alert.obs-acked { --ack: var(--obs-accent, #8B5CF6); outline: 2px solid var(--ack) !important; outline-offset: 2px; }
+html:root.cd-bd .obs-alert.obs-acked { --ack: var(--cd-bc, var(--obs-accent, #8B5CF6)); }
+:root[data-ack="platform"] .obs-alert.obs-acked[data-platform="youtube"] { --ack: #FF0033; } :root[data-ack="platform"] .obs-alert.obs-acked[data-platform="twitch"] { --ack: #9146FF; }
+:root[data-ack="platform"] .obs-alert.obs-acked[data-platform="kick"] { --ack: #53FC18; } :root[data-ack="platform"] .obs-alert.obs-acked[data-platform="ceneka"] { --ack: #F59E0B; } :root[data-ack="white"] .obs-alert.obs-acked { --ack: #fff; }
+.obs-alert.obs-acked .obs-btn-dismiss { background: var(--ack) !important; border-color: var(--ack) !important; color: #fff !important; transform: scale(1.1); }
+@keyframes obs-ack-card { 0% { box-shadow: 0 0 0 0 var(--ack); filter: brightness(1); } 45% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ack) 45%, transparent), 0 0 26px var(--ack); filter: brightness(1.18); } 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ack) 30%, transparent), 0 0 14px color-mix(in srgb, var(--ack) 60%, transparent); } }
+@keyframes obs-ack-btn { 0% { transform: scale(1); } 45% { transform: scale(1.3); } 100% { transform: scale(1.1); } }
+:root.lite .obs-alert.obs-ack, :root.lite .obs-alert.obs-ack .obs-btn-dismiss { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .obs-alert.obs-ack, .obs-alert.obs-ack .obs-btn-dismiss { animation: none !important; } }

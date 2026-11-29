@@ -414,6 +414,13 @@
                 setTimeout(() => { el.remove(); if (done) done(); }, 240);
             }, ms);
         }
+        // Toque de "leída" y después la salida (si está apagado, sale directo)
+        function ackThen(el, go) {
+            if (ACK === 'off' || el.dataset.leaving || el.dataset.acking) { go(); return; }
+            el.dataset.acking = '1';
+            el.classList.add('obs-ack');
+            setTimeout(() => { el.classList.replace('obs-ack', 'obs-acked'); delete el.dataset.acking; go(); }, LITE ? 180 : 260);
+        }
         function dismissAlert(id) {
             if (id === 'all') {
                 container.querySelectorAll('.obs-alert').forEach(el => exitAlert(el));
@@ -426,8 +433,9 @@
 
             const target = container.querySelector('[data-alert-id="' + id + '"]');
             if (target) {
-                exitAlert(target, updateAlertCounter);
                 renderedIds.delete(id);
+                // Toque de "leída": un destello corto antes de irse, para que el público note que se marcó
+                ackThen(target, () => exitAlert(target, updateAlertCounter));
             }
         }
 
@@ -514,7 +522,7 @@
                 // Vista previa: muestra cómo se va el ejemplo y lo vuelve a poner
                 const el = document.querySelector('.obs-alert');
                 if (el && lastPreviewData) { window.__pvHold = true; clearTimeout(window.__pvHoldT); window.__pvHoldT = setTimeout(() => { window.__pvHold = false; }, 2600); }
-                if (el && lastPreviewData) exitAlert(el, () => setTimeout(() => { if (!document.querySelector('.obs-alert')) { renderedIds.clear(); renderAlert(Object.assign({}, lastPreviewData, { id: lastPreviewData.id + 'r' })); } setTimeout(() => { window.__pvHold = false; }, 250); }, 350));
+                if (el && lastPreviewData) ackThen(el, () => exitAlert(el, () => setTimeout(() => { if (!document.querySelector('.obs-alert')) { renderedIds.clear(); renderAlert(Object.assign({}, lastPreviewData, { id: lastPreviewData.id + 'r' })); } setTimeout(() => { window.__pvHold = false; }, 250); }, 350)));
             } else if (PREVIEW && e.data && e.data.type === 'PREVIEW_ENTER') {
                 // Vista previa: vuelve a mostrar el ejemplo para ver cómo aparece
                 if (lastPreviewData) { document.querySelectorAll('.obs-alert').forEach(a => a.remove()); renderedIds.clear(); renderAlert(Object.assign({}, lastPreviewData, { id: lastPreviewData.id + 'e' + Date.now() })); }
@@ -726,6 +734,7 @@
         }
 
         // Diseño propio: letras, colores, borde y esquinas (clases + variables en la página)
+        let ACK = 'design'; // efecto al marcar leída: design (color del diseño), platform, white u off
         function applyCd(q) {
             q = q && typeof q === 'object' ? q : {};
             const el = document.documentElement;
@@ -770,6 +779,8 @@
             }
             lastStyleTs = st.ts || Date.now();
             applyCd(st.cd);
+            ACK = ['design', 'platform', 'white', 'off'].includes(st.ack) ? st.ack : 'design';
+            document.documentElement.dataset.ack = ACK;
             const sc = Math.min(2.5, Math.max(0.7, parseFloat(st.scale) || 1));
             const fb = !PREVIEW && st.filterBar !== false; // también en la fuente por link: el público ve lo mismo que filtrás vos
             const pl = !PREVIEW && Array.isArray(st.platforms) && st.platforms.length ? st.platforms : null;
