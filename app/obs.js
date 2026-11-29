@@ -418,6 +418,7 @@
         function exitAlert(el, done) {
             if (el.dataset.leaving) return; el.dataset.leaving = '1';
             if (el.classList.contains('step-focus')) stepAfterLeave(el);
+            if (el.classList.contains('mf-focus')) mirrorFocusSet(null); // la que estabas leyendo se fue: el resto vuelve a verse normal
             const type = LITE ? 'fade' : (EXIT_MS[EXIT] ? EXIT : 'fade'), ms = EXIT_MS[type];
             if (type === 'dissolve' || type === 'explode' || type === 'burn' || type === 'pixel') burst(el, type);
             el.style.animation = 'exit-' + type + ' ' + ms + 'ms ' + (EXIT_EASE[type] || 'ease') + ' forwards';
@@ -538,6 +539,7 @@
             } else if (e.data && e.data.type === 'FOCUS_ALERT' && !PREVIEW && !FEAT_ZONE) {
                 // "Replicar en OBS": la que estás viendo en el panel queda al 100 % y el resto atenuado
                 const el = e.data.id ? container.querySelector('[data-alert-id="' + String(e.data.id).replace(/[^A-Za-z0-9_.-]/g, '') + '"]') : null;
+                mirrorFocusSet(el && !el.dataset.leaving ? el : null);
                 if (STEP && STEP_DIM) { if (el && !el.dataset.leaving) { stepAuto = false; stepFocus(el); } else { stepAuto = true; stepEnsure(); } }
             } else if (e.data && e.data.type === 'SET_FILTER' && !PREVIEW && !FEAT_ZONE) {
                 applyRemoteFilter(e.data.key, e.data.old, e.data.lock, e.data.sort, e.data.min);
@@ -1010,6 +1012,18 @@
             const on = document.documentElement.classList.contains('card-corner');
             if (on && !ccLoop) { const tick = () => { ccSync(); ccLoop = document.documentElement.classList.contains('card-corner') ? requestAnimationFrame(tick) : 0; if (!ccLoop) ccSync(); }; ccLoop = requestAnimationFrame(tick); }
             if (!on) ccSync();
+        }
+
+        // ---- "Replicar en OBS": la que estás leyendo en el panel queda destacada y el resto atenuado ----
+        function mirrorFocusSet(el) {
+            container.querySelectorAll('.obs-alert.mf-focus').forEach(x => { if (x !== el) x.classList.remove('mf-focus'); });
+            document.documentElement.classList.toggle('mf-on', !!el);
+            if (!el) return;
+            el.classList.add('mf-focus');
+            if (scrollArea) {
+                const top = el.offsetTop - container.offsetTop - 8;
+                if (top < scrollArea.scrollTop || top + el.offsetHeight > scrollArea.scrollTop + scrollArea.clientHeight) scrollArea.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+            }
         }
 
         // ---- Leer de a una: la rueda salta de donación en donación y opaca las demás ----

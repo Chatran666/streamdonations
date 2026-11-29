@@ -3859,7 +3859,7 @@ document.addEventListener('DOMContentLoaded', () => {
     { const b = $('btn-mirror-obs'); if (b) b.addEventListener('click', () => {
         state.settings.obsMirror = !state.settings.obsMirror;
         persistSettings(); paintMirror(); mirrorToObs(true);
-        showToast(state.settings.obsMirror ? 'OBS ahora muestra lo mismo que filtrás en el panel' : 'OBS vuelve a mostrar todas las plataformas', 'info');
+        showToast(state.settings.obsMirror ? 'OBS ahora muestra lo mismo que el panel. Tocá una tarjeta para destacarla en OBS.' : 'OBS vuelve a mostrar todo, sin destacar ninguna', 'info');
     }); paintMirror(); if (state.settings.obsMirror) setTimeout(() => mirrorToObs(), 0); }
 
     let mirrorMinT = null;
