@@ -246,6 +246,9 @@
                     <button class="btn-layout" id="btn-layout-split" title="Vista dividida: elegí qué plataformas ver en columnas">
                         <i class="fa-solid fa-columns"></i> <span class="layout-label">Dividida</span>
                     </button>
+                    <button class="btn-layout" id="btn-layout-obs" title="Vista OBS: la lista tal cual la ve tu público. Lo que hagas acá (filtrar, rueda, tilde) se ve igual en el directo">
+                        <i class="fa-solid fa-video"></i> <span class="layout-label">Vista OBS</span>
+                    </button>
                 </div>
 
                 <!-- Leer siguiente (atajo: barra espaciadora) -->
@@ -267,6 +270,8 @@
         </section>
 
         <!-- Main Display Feed Area -->
+        <!-- Vista OBS dentro de la app: la misma página de OBS, sin abrir otra ventana -->
+        <section class="obs-embed hidden" id="obs-embed" aria-label="Vista OBS"><iframe id="obs-embed-frame" title="Vista OBS"></iframe></section>
         <main class="feed-wrapper split-mode" id="feed-wrapper">
             <!-- Columnas por plataforma (vista dividida) -->
             <div id="platform-columns" style="display: contents"></div>

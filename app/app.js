@@ -419,7 +419,7 @@ document.addEventListener('DOMContentLoaded', () => {
         state.settings.obsDuration = 0; // por defecto las alertas quedan en OBS hasta marcarlas como leídas
         state.settings._obsStayMigrated = true;
     }
-    state.layout = state.settings.layout === 'split' ? 'split' : 'unified';
+    state.layout = ['split', 'obs'].includes(state.settings.layout) ? state.settings.layout : 'unified';
     document.documentElement.classList.toggle('hotkeys-off', !state.settings.hotkeys);
     state.soundEnabled = state.settings.soundEnabled === true;
     state.ttsEnabled = state.settings.ttsEnabled === true;
@@ -2852,10 +2852,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Escucha de Donaciones desde la Extensión, Webhooks y Modo OBS ---
     // Solo se aceptan mensajes de la ventana "Modo OBS" que abrió este panel
+    // Pantallas de OBS que maneja el panel directo: la ventana "Modo OBS" y la "Vista OBS" de adentro de la app
+    function embedWin() { const f = document.getElementById('obs-embed-frame'); return f && f.dataset.loaded && f.contentWindow ? f.contentWindow : null; }
+    function overlayAny() { return !!((state.overlayWindow && !state.overlayWindow.closed) || embedWin()); }
+    // skipEmbedSource: no le devuelve el mensaje a la pantalla que lo mandó
+    function overlayPost(msg, skipSender) {
+        if (state.overlayWindow && !state.overlayWindow.closed && !(skipSender && lastOverlaySender === state.overlayWindow)) { try { state.overlayWindow.postMessage(msg, '*'); } catch (e) {} }
+        const w = embedWin(); if (w && !(skipSender && lastOverlaySender === w)) { try { w.postMessage(msg, '*'); } catch (e) {} }
+    }
+    let lastOverlaySender = null;
     function fromOverlay(event) {
         const src = event.source;
         if (!src || src === window) return false;
-        if (src === state.overlayWindow) return true;
+        if (src === state.overlayWindow || (embedWin() && src === embedWin())) { lastOverlaySender = src; return true; }
         try { return src.opener === window; } catch (e) { return false; }
     }
     function markReadFromObs(id) {
@@ -2875,7 +2884,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('message', (event) => {
         if (!fromOverlay(event)) return;
         if (event.data && event.data.type === 'OBS_OVERLAY_READY') {
-            state.overlayWindow = event.source;
+            if (event.source !== embedWin()) state.overlayWindow = event.source;
             applyTextScales();
             console.log("📺 Ventana de Modo OBS conectada y sincronizada.");
             syncUnreadToOverlay();
@@ -2897,6 +2906,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     item.isRead = true;
                     saveDonationsToStorage();
                     render();
+                    dismissOverlayAlert(item.id); // que se vaya también de las otras pantallas de OBS (ventana, Vista OBS y directo)
                     showToast(`Chat de ${escapeHTML(item.nick)} marcado como leído desde OBS`, 'info');
                 }
             }
@@ -2918,6 +2928,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         item.isRead = true;
                         saveDonationsToStorage();
                         render();
+                        dismissOverlayAlert(item.id);
                         showToast(`Chat de ${escapeHTML(item.nick)} marcado como leído desde OBS`, 'info');
                     }
                 }
@@ -3708,9 +3719,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) {}
 
         // 3. Ventana directa via postMessage (funciona siempre, incluso con file://)
-        if (state.overlayWindow && !state.overlayWindow.closed) {
-            try { state.overlayWindow.postMessage(msg, '*'); } catch (e) {}
-        }
+        overlayPost(msg);
         // 4. Fuente de navegador de OBS (modo transparente real)
         obsWsSend(msg);
     }
@@ -3745,9 +3754,7 @@ document.addEventListener('DOMContentLoaded', () => {
             localStorage.setItem('obs_dismiss_queue', JSON.stringify(queue));
         } catch (e) {}
 
-        if (state.overlayWindow && !state.overlayWindow.closed) {
-            try { state.overlayWindow.postMessage(msg, '*'); } catch (e) {}
-        }
+        overlayPost(msg);
     }
 
     function syncUnreadToOverlay() {
@@ -3776,16 +3783,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) {}
 
         // Si la ventana ya está abierta, enviar también por postMessage
-        if (state.overlayWindow && !state.overlayWindow.closed) {
-            [...unread].reverse().forEach(donation => {
-                try {
-                    state.overlayWindow.postMessage({
-                        type: 'NEW_DONATION',
-                        data: overlayPayload(donation)
-                    }, '*');
-                } catch (e) {}
-            });
-        }
+        if (overlayAny()) [...unread].reverse().forEach(donation => overlayPost({ type: 'NEW_DONATION', data: overlayPayload(donation) }));
     }
 
     els.btnOpenOverlay.addEventListener('click', () => {
@@ -3821,6 +3819,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     item.isRead = true;
                                     saveDonationsToStorage();
                                     render();
+                                    dismissOverlayAlert(item.id);
                                     showToast(`Chat de ${escapeHTML(item.nick)} marcado como leído desde OBS`, 'info');
                                 }
                             }
@@ -4033,9 +4032,25 @@ document.addEventListener('DOMContentLoaded', () => {
         persistSettings();
         els.btnLayoutSplit.classList.toggle('active', layout === 'split');
         els.btnLayoutUnified.classList.toggle('active', layout === 'unified');
+        applyObsEmbed();
     }
     els.btnLayoutSplit.classList.toggle('active', state.layout === 'split');
     els.btnLayoutUnified.classList.toggle('active', state.layout === 'unified');
+    // "Vista OBS": en lugar de la lista del panel, la página de OBS tal cual la ve tu público
+    function applyObsEmbed() {
+        const on = state.layout === 'obs';
+        const b = $('btn-layout-obs'); if (b) b.classList.toggle('active', on);
+        $('obs-embed').classList.toggle('hidden', !on);
+        els.feedWrapper.classList.toggle('hidden', on);
+        const f = $('obs-embed-frame');
+        if (on && !f.dataset.src) {
+            f.dataset.src = '1';
+            f.addEventListener('load', () => { f.dataset.loaded = '1'; setTimeout(() => { sendObsStyle(); forceGoalSync && forceGoalSync(); syncUnreadToOverlay(); if (obsFilterShared) overlayPost(Object.assign({ type: 'SET_FILTER' }, obsFilterShared)); }, 120); }, { once: true });
+            f.src = 'obs.html#embed=1';
+        }
+    }
+    { const b = $('btn-layout-obs'); if (b) b.addEventListener('click', () => { setLayout('obs'); render(); }); }
+    setTimeout(applyObsEmbed, 0);
 
     // Botones para elegir qué columnas ver en la vista dividida (con la cantidad de pendientes)
     function renderColumnChips(filtered) {
@@ -4802,9 +4817,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (json === lastGoalPayload) return;
         lastGoalPayload = json;
         try { localStorage.setItem('obs_goal_state', json); } catch (e) {}
-        if (state.overlayWindow && !state.overlayWindow.closed) {
-            try { state.overlayWindow.postMessage({ type: 'GOAL_UPDATE', data: payload }, '*'); } catch (e) {}
-        }
+        overlayPost({ type: 'GOAL_UPDATE', data: payload });
         wsGoal = payload;
         obsWsSend({ type: 'GOAL_UPDATE', data: payload });
     }
@@ -4902,7 +4915,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!state.settings.obsMirror) return;
         const msg = { type: 'FOCUS_ALERT', id: id || null };
         obsWsSend(msg);
-        if (state.overlayWindow && !state.overlayWindow.closed) { try { state.overlayWindow.postMessage(msg, '*'); } catch (e) {} }
+        overlayPost(msg);
     }
     let heldReadId = null, heldTimer = null;
     function releaseHeld() { clearInterval(heldTimer); heldTimer = null; if (heldReadId) { const id = heldReadId; heldReadId = null; dismissOverlayAlert(id); } }
@@ -5480,9 +5493,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const payload = { ts: Date.now(), items };
         obsWsSend({ type: 'UPDATE_ALERTS', data: payload });
         try { localStorage.setItem('obs_alerts_update', JSON.stringify(payload)); } catch (e) {}
-        if (state.overlayWindow && !state.overlayWindow.closed) {
-            try { state.overlayWindow.postMessage({ type: 'UPDATE_ALERTS', data: payload }, '*'); } catch (e) {}
-        }
+        overlayPost({ type: 'UPDATE_ALERTS', data: payload });
     }
 
     function saveSettings() {
@@ -7507,9 +7518,7 @@ document.addEventListener('DOMContentLoaded', () => {
         designPreviewStyle(payload);
         obsWsSend({ type: 'STYLE_UPDATE', data: payload });
         try { localStorage.setItem('obs_style', JSON.stringify(payload)); } catch (e) {}
-        if (state.overlayWindow && !state.overlayWindow.closed) {
-            try { state.overlayWindow.postMessage({ type: 'STYLE_UPDATE', data: payload }, '*'); } catch (e) {}
-        }
+        overlayPost({ type: 'STYLE_UPDATE', data: payload });
     }
 
     function updateTextScaleLabels() {
@@ -7569,9 +7578,7 @@ document.addEventListener('DOMContentLoaded', () => {
         wsGoal = goalOff;
         obsWsSend({ type: 'GOAL_UPDATE', data: goalOff });
         try { localStorage.setItem('obs_goal_state', JSON.stringify(goalOff)); } catch (e) {}
-        if (state.overlayWindow && !state.overlayWindow.closed) {
-            try { state.overlayWindow.postMessage({ type: 'GOAL_UPDATE', data: goalOff }, '*'); } catch (e) {}
-        }
+        overlayPost({ type: 'GOAL_UPDATE', data: goalOff });
     }
 
     async function resetConfig() {
@@ -8231,7 +8238,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try { localStorage.setItem('sd_obs_filter', JSON.stringify(obsFilterShared)); } catch (e) {}
         const out = Object.assign({ type: 'SET_FILTER' }, obsFilterShared);
         obsWsSend(out);
-        if (from !== 'window' && state.overlayWindow && !state.overlayWindow.closed) { try { state.overlayWindow.postMessage(out, '*'); } catch (e) {} }
+        if (from !== 'window') overlayPost(out); else overlayPost(out, true);
     }
     function obsSourceUrl(feat) {
         const z = feat ? '&zona=destacadas' : '';

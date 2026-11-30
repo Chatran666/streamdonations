@@ -23,7 +23,11 @@
             try { if (window.Intl && Intl.Segmenter) { const it = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(t)[Symbol.iterator]().next(); if (it.value) return it.value.segment.toUpperCase(); } } catch (e) {}
             return Array.from(t)[0].toUpperCase();
         }
-        const fromPanel = (e) => e.__sdWs === true || (!!window.opener && e.source === window.opener) || (PREVIEW && e.source === window.parent);
+        // Vista OBS dentro de la app (iframe del panel): se comporta igual que la ventana Modo OBS
+        const EMBED = !PREVIEW && /(^|[#&])embed=1(&|$)/.test(location.hash) && window.parent !== window;
+        const PANEL_WIN = window.opener || (EMBED ? window.parent : null);
+        if (EMBED) document.documentElement.classList.add('obs-embed');
+        const fromPanel = (e) => e.__sdWs === true || (!!window.opener && e.source === window.opener) || ((PREVIEW || EMBED) && e.source === window.parent);
 
         // ---- Modo transparente real: esta página está dentro de OBS (fuente de navegador) y recibe todo por obs-websocket ----
         const WS_PARAMS = new URLSearchParams(location.hash.slice(1));
@@ -179,7 +183,7 @@
             try {
                 const m = { key: obsFilter, old: sortOld };
                 if (WS_MODE) wsToPanel(Object.assign({ type: 'FILTER' }, m));
-                else if (window.opener) window.opener.postMessage(Object.assign({ type: 'OBS_FILTER' }, m), '*');
+                else if (PANEL_WIN) PANEL_WIN.postMessage(Object.assign({ type: 'OBS_FILTER' }, m), '*');
             } catch (e) {}
         }
         // Filtro que eligieron en otra pantalla (se aplica tal cual, sin volver a avisar)
@@ -452,7 +456,8 @@
             }
 
             const target = container.querySelector('[data-alert-id="' + id + '"]');
-            if (target) {
+            if (target && !target.dataset.dis) {
+                target.dataset.dis = '1'; // ya se está yendo: no repetir el efecto si el aviso llega por otro camino
                 renderedIds.delete(id);
                 // Toque de "leída": un destello corto antes de irse, para que el público note que se marcó
                 ackThen(target, () => exitAlert(target, updateAlertCounter));
@@ -480,9 +485,9 @@
             } catch(e) {}
 
             // 3. Notificar vía window.opener
-            if (window.opener) {
+            if (PANEL_WIN) {
                 try {
-                    window.opener.postMessage({ type: 'MARK_READ', id: id }, '*');
+                    PANEL_WIN.postMessage({ type: 'MARK_READ', id: id }, '*');
                 } catch(e) {}
             }
         }
@@ -604,9 +609,9 @@
         }, 500);
 
         // 4. Saludo inicial al abrirse para sincronizar con la ventana principal
-        if (window.opener) {
+        if (PANEL_WIN) {
             try {
-                window.opener.postMessage({ type: 'OBS_OVERLAY_READY' }, '*');
+                PANEL_WIN.postMessage({ type: 'OBS_OVERLAY_READY' }, '*');
             } catch(e) {}
         }
 
@@ -1076,14 +1081,14 @@
         // Ventana "Modo OBS": la que elegís con la rueda se destaca igual en el directo (lo que ves vos es lo que ve tu público)
         let shareStepT = null, lastSharedStep;
         function shareStep() {
-            if (WS_MODE || PREVIEW || !window.opener) return;
+            if (WS_MODE || PREVIEW || !PANEL_WIN) return;
             clearTimeout(shareStepT);
             shareStepT = setTimeout(() => {
                 const f = container.querySelector('.obs-alert.step-focus');
                 const id = !stepAuto && f && !f.dataset.leaving ? f.dataset.alertId : null;
                 if (id === lastSharedStep) return;
                 lastSharedStep = id;
-                try { window.opener.postMessage({ type: 'OBS_STEP', id }, '*'); } catch (e) {}
+                try { PANEL_WIN.postMessage({ type: 'OBS_STEP', id }, '*'); } catch (e) {}
             }, 60);
         }
         // Con "Opacar las demás" prendido siempre hay una destacada: si no elegiste ninguna, la primera (sin mover la pantalla)

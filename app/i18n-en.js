@@ -1386,6 +1386,8 @@ window.SD_I18N_EN = {
     'Agrandar la que leés': 'Enlarge the one you read',
     'Poco': 'A little',
     'Mucho': 'A lot',
+    'Vista OBS': 'OBS view',
+    'Vista OBS: la lista tal cual la ve tu público. Lo que hagas acá (filtrar, rueda, tilde) se ve igual en el directo': 'OBS view: the list exactly as your audience sees it. What you do here (filter, wheel, checkmark) shows the same on stream',
     'Modo experto': 'Expert mode', 'Muestra todas las opciones (filtros, destacar, transparencias, efectos…)': 'Shows every option (filters, highlight, transparency, effects…)',
     'Tenés ajustes avanzados funcionando:': 'You have advanced settings running:', 'Siguen activos aunque no se vean.': 'They stay on even if hidden.', 'Ver todo': 'Show all',
     'Primeros pasos': 'First steps', 'Tres pasos y queda lista para tu directo.': 'Three steps and it is ready for your stream.',
