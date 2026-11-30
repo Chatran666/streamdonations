@@ -198,6 +198,7 @@ document.addEventListener('DOMContentLoaded', () => {
             lite: false, // Modo liviano: sin efectos ni animaciones decorativas, voz de Windows
             obsExit: 'fade', // Cómo se va de OBS al marcarla leída
             obsAck: 'off', // Toque al marcarla leída: color del diseño, de la plataforma, blanco o nada (de entrada, nada)
+            obsWinBtn: false, // botón "Modo OBS" (ventana aparte) en la barra; la "Vista OBS" lo reemplaza
             obsShowBtn: false, // mostrar el tilde u ojito en la fuente de OBS por link (lo ve el público)
             obsEnter: 'pop', // Cómo aparece en OBS
             readIcon: 'check', // Ícono de "leído": tilde u ojo
@@ -3816,6 +3817,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (overlayAny()) [...unread].reverse().forEach(donation => overlayPost({ type: 'NEW_DONATION', data: overlayPayload(donation) }));
     }
 
+    // El botón "Modo OBS" solo se ve si lo prendiste (Opciones → Diseño → OBS, modo experto) o si la ventana está abierta
+    function paintObsWinBtn() {
+        const open = !!(state.overlayWindow && !state.overlayWindow.closed);
+        els.btnOpenOverlay.classList.toggle('hidden', !(state.settings.obsWinBtn === true || open));
+    }
+    paintObsWinBtn(); setInterval(paintObsWinBtn, 2000);
     els.btnOpenOverlay.addEventListener('click', () => {
         // Si ya está abierta, se trae al frente (no se abre otra)
         if (state.overlayWindow && !state.overlayWindow.closed) { try { state.overlayWindow.focus(); } catch (e) {} return; }
@@ -5277,6 +5284,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setExitChoice(st.obsExit || 'fade');
         segSet('ack-seg', ['design', 'platform', 'white', 'off'].includes(st.obsAck) ? st.obsAck : 'off', ['design', 'platform', 'white', 'off'], 'off');
         $('cfg-obs-showbtn').checked = st.obsShowBtn === true;
+        $('cfg-obs-winbtn').checked = st.obsWinBtn === true;
         $('cfg-hl-dim').checked = st.obsHlDim !== false;
         segSet('hl-blur-seg', String([0, 1, 2, 3].includes(st.obsHlBlur) ? st.obsHlBlur : 0), ['0', '1', '2', '3'], '0');
         segSet('hl-grow-seg', String([0, 8, 14, 20].includes(st.obsHlGrow) ? st.obsHlGrow : 0), ['0', '8', '14', '20'], '0');
@@ -5559,6 +5567,7 @@ document.addEventListener('DOMContentLoaded', () => {
         st.obsExit = EXIT_TYPES.includes($('exit-seg').dataset.v) ? $('exit-seg').dataset.v : 'fade';
         st.obsAck = ['design', 'platform', 'white', 'off'].includes($('ack-seg').dataset.v) ? $('ack-seg').dataset.v : 'off';
         st.obsShowBtn = $('cfg-obs-showbtn').checked;
+        st.obsWinBtn = $('cfg-obs-winbtn').checked; paintObsWinBtn();
         st.obsHlDim = $('cfg-hl-dim').checked;
         st.obsHlBlur = Math.max(0, Math.min(3, parseInt($('hl-blur-seg').dataset.v) || 0));
         st.obsHlGrow = [0, 8, 14, 20].includes(parseInt($('hl-grow-seg').dataset.v)) ? parseInt($('hl-grow-seg').dataset.v) : 0;
@@ -6667,7 +6676,11 @@ document.addEventListener('DOMContentLoaded', () => {
         $('btn-obsway-ok').addEventListener('click', closeObsWay);
         $('modal-obsway').addEventListener('click', (e) => { if (e.target === $('modal-obsway')) closeObsWay(); });
         $('modal-obsway').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeObsWay(); } });
-        $('btn-way-open-obs').addEventListener('click', () => els.btnOpenOverlay.click());
+        $('btn-way-open-obs').addEventListener('click', () => {
+            // Eligió la ventana aparte: el botón queda a mano en la barra
+            if (state.settings.obsWinBtn !== true) { state.settings.obsWinBtn = true; persistSettings(); paintObsWinBtn(); }
+            els.btnOpenOverlay.click();
+        });
         $('btn-way-chroma').addEventListener('click', () => {
             const t = $('cfg-obs-bg-type');
             t.value = 'chroma';
@@ -7571,8 +7584,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
         $('btn-obs-preview').addEventListener('click', () => {
-            if (!state.overlayWindow || state.overlayWindow.closed) {
-                showToast('Abrí primero la ventana "Modo OBS" para ver el ejemplo', 'info');
+            if (!overlayAny()) {
+                showToast('Elegí "Vista OBS" (al lado de Unificada y Dividida) para ver el ejemplo al cerrar Opciones', 'info');
             }
             const sample = {
                 id: 'preview_' + Date.now(), platform: 'ceneka', nick: 'Ejemplo', amount: 1500, currency: 'ARS',
@@ -7584,9 +7597,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 queue.push(sample);
                 localStorage.setItem('obs_donation_queue', JSON.stringify(queue));
             } catch (e) {}
-            if (state.overlayWindow && !state.overlayWindow.closed) {
-                try { state.overlayWindow.postMessage({ type: 'NEW_DONATION', data: sample }, '*'); } catch (e) {}
-            }
+            overlayPost({ type: 'NEW_DONATION', data: sample });
         });
         document.querySelectorAll('[data-scale-reset]').forEach(btn => btn.addEventListener('click', () => {
             $(btn.dataset.scaleReset).value = btn.dataset.scaleDefault || 1;

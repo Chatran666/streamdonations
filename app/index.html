@@ -1374,7 +1374,7 @@
                                     <option value="both">Las dos cosas</option>
                                 </select>
                             </div>
-                            <small class="pane-note">Solo cambia la ventana "Modo OBS" (lo que ve tu audiencia). Abrila para ver los cambios en vivo. Los rangos se ven si están activados en Opciones → Diseño → Destacar.</small>
+                            <small class="pane-note">Solo cambia lo que ve tu audiencia en OBS. Lo ves en vivo en la vista previa de arriba. Los rangos se ven si están activados en Opciones → Diseño → Destacar.</small>
                         </div>
 
                         <label class="setting-row toggle-row">
@@ -1403,7 +1403,11 @@
                             <div class="seg exit-seg" id="exit-seg"><button type="button" data-v="fade"><i class="fa-solid fa-droplet-slash"></i> Desvanecer</button><button type="button" data-v="dissolve"><i class="fa-solid fa-wind"></i> Desintegrar</button><button type="button" data-v="explode"><i class="fa-solid fa-burst"></i> Explotar</button><button type="button" data-v="back"><i class="fa-solid fa-down-left-and-up-right-to-center"></i> Al fondo</button><button type="button" data-v="slide"><i class="fa-solid fa-arrow-right"></i> Deslizar</button><button type="button" data-v="fall"><i class="fa-solid fa-arrow-down"></i> Caer</button><button type="button" data-v="spin"><i class="fa-solid fa-rotate"></i> Girar</button><button type="button" data-v="burn"><i class="fa-solid fa-fire"></i> Quemarse</button><button type="button" data-v="pixel"><i class="fa-solid fa-table-cells"></i> Pixelarse</button><button type="button" data-v="float"><i class="fa-solid fa-arrow-up"></i> Flotar</button></div>
                         </div>
                         <label class="setting-row toggle-row adv">
-                            <div><strong>Mostrar el tilde u ojito en el directo</strong><small>En la fuente de OBS por link (lo que ve el público). En tu ventana "Modo OBS" siempre está.</small></div>
+                            <div><strong>Botón "Modo OBS" (ventana aparte)</strong><small>Abre lo que ve el público en otra ventana, por ejemplo para un segundo monitor o para capturarla en OBS como ventana. Si usás el link en OBS no hace falta: tenés "Vista OBS" al lado de Unificada y Dividida.</small></div>
+                            <span class="toggle-switch"><input type="checkbox" id="cfg-obs-winbtn"><span class="toggle-slider"></span></span>
+                        </label>
+                        <label class="setting-row toggle-row adv">
+                            <div><strong>Mostrar el tilde u ojito en el directo</strong><small>En la fuente de OBS por link (lo que ve el público). En tu Vista OBS siempre está.</small></div>
                             <span class="toggle-switch"><input type="checkbox" id="cfg-obs-showbtn"><span class="toggle-slider"></span></span>
                         </label>
                         <div class="setting-row adv">
@@ -1593,7 +1597,7 @@
                                 <button type="button" class="btn btn-outline btn-sm" data-scale-reset="cfg-obs-head" data-scale-default="0.75" title="Volver al tamaño recomendado">75%</button>
                             </div>
                             <input type="range" id="cfg-obs-head" min="0.5" max="1.4" step="0.05">
-                            <small>Lo que ve tu audiencia en la ventana "Modo OBS". Abrila para ver el cambio en vivo; si no hay alertas en pantalla, mostrá una de ejemplo.</small>
+                            <small>Lo que ve tu audiencia en OBS. Lo ves en vivo en la vista previa de arriba.</small>
                             <div><button type="button" class="btn btn-outline btn-sm" id="btn-obs-preview"><i class="fa-solid fa-eye"></i> Mostrar alerta de ejemplo en OBS</button></div>
                         </div>
 
