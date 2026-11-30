@@ -3766,7 +3766,7 @@ document.addEventListener('DOMContentLoaded', () => {
         pushToOverlay(d);
         render();
         // La tenías abierta mientras esperaba: con "Replicar en OBS" entra ya destacada
-        if (state.activeFocusId === id && state.settings.obsMirror) setTimeout(() => { if (state.activeFocusId === id) mirrorFocus(id); }, 700);
+        if (state.activeFocusId === id && mirrorActive()) setTimeout(() => { if (state.activeFocusId === id) mirrorFocus(id); }, 700);
     }
     window.releaseHoldNow = releaseHold;
 
@@ -3888,10 +3888,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // "Replicar en OBS": la plataforma y el orden del panel se ven igual en OBS (ventana Modo OBS y fuente por link)
     function mirrorToObs(force) {
-        if (!state.settings.obsMirror && !force) return;
-        const on = !!state.settings.obsMirror;
+        if (!mirrorActive() && !force) return;
+        const on = mirrorActive();
         shareObsFilter({ key: on ? state.filter.platform || 'all' : 'all', sort: on ? state.filter.sort : 'newest', min: on ? state.filter.minAmount || 0 : 0 }, 'panel');
     }
+    // En "Vista OBS" todo se replica solo: los filtros de arriba siempre mandan sobre la vista y el directo
+    function mirrorActive() { return !!state.settings.obsMirror || state.layout === 'obs'; }
     function paintMirror() {
         const b = $('btn-mirror-obs'); if (!b) return;
         const on = !!state.settings.obsMirror;
@@ -4077,6 +4079,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function applyObsEmbed() {
         const on = state.layout === 'obs';
         const b = $('btn-layout-obs'); if (b) b.classList.toggle('active', on);
+        { const m = $('btn-mirror-obs'); if (m) m.classList.toggle('hidden', on); }
+        if (on && applyObsEmbed.was !== true) setTimeout(() => mirrorToObs(), 0); // al entrar: la vista toma los filtros de arriba
+        applyObsEmbed.was = on;
         $('obs-embed').classList.toggle('hidden', !on);
         els.feedWrapper.classList.toggle('hidden', on);
         const f = $('obs-embed-frame');
@@ -4949,7 +4954,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ---- "Replicar en OBS": qué donación estás viendo en el panel ----
     function mirrorFocus(id) {
-        if (!state.settings.obsMirror) return;
+        if (!mirrorActive()) return;
         const msg = { type: 'FOCUS_ALERT', id: id || null };
         obsWsSend(msg);
         overlayPost(msg);
@@ -4973,7 +4978,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         d.isRead = true;
         // Con "Replicar en OBS": se queda en OBS destacada mientras la voz la lee, y se va al terminar
-        if (state.settings.obsMirror) holdUntilSpoken(d.id); else dismissOverlayAlert(d.id);
+        if (mirrorActive()) holdUntilSpoken(d.id); else dismissOverlayAlert(d.id);
         saveDonationsToStorage();
         render();
         state.lastReadId = d.id;
@@ -8270,7 +8275,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const min = from === 'panel' ? Math.max(0, parseFloat(m.min) || 0) : (obsFilterShared && obsFilterShared.min) || 0;
         obsFilterShared = { key, old: sort === 'oldest', sort: from === 'panel' ? sort : (m.old === true ? 'oldest' : 'newest'), min, lock: (from === 'panel' && key !== 'all') || !!(obsFilterShared && obsFilterShared.lock && from !== 'panel') };
         // Con "Replicar en OBS" prendido, lo que se elige en OBS también se ve en el panel
-        if (from !== 'panel' && state.settings.obsMirror) {
+        if (from !== 'panel' && mirrorActive()) {
             const sel = els.selectPlatform;
             if (sel && [...sel.options].some(o => o.value === key)) { sel.value = key; state.filter.platform = key; }
             els.selectSort.value = m.old === true ? 'oldest' : 'newest'; state.filter.sort = els.selectSort.value;
