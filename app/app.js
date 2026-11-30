@@ -2879,6 +2879,10 @@ document.addEventListener('DOMContentLoaded', () => {
             applyTextScales();
             console.log("📺 Ventana de Modo OBS conectada y sincronizada.");
             syncUnreadToOverlay();
+        } else if (event.data && event.data.type === 'OBS_STEP') {
+            // La que destacaste con la rueda en la ventana "Modo OBS": también en el directo
+            const id = typeof event.data.id === 'string' ? event.data.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : null;
+            obsWsSend({ type: 'FOCUS_ALERT', id: id || null });
         } else if (event.data && event.data.type === 'OBS_FILTER') {
             shareObsFilter(event.data, 'window');
         } else if (event.data && event.data.type === 'MARK_READ') {

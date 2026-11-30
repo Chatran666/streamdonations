@@ -1071,6 +1071,20 @@
             if (!el) return;
             el.classList.add('step-focus');
             if (scrollArea && !noScroll) scrollArea.scrollTo({ top: Math.max(0, el.offsetTop - container.offsetTop - 8), behavior: 'smooth' });
+            shareStep();
+        }
+        // Ventana "Modo OBS": la que elegís con la rueda se destaca igual en el directo (lo que ves vos es lo que ve tu público)
+        let shareStepT = null, lastSharedStep;
+        function shareStep() {
+            if (WS_MODE || PREVIEW || !window.opener) return;
+            clearTimeout(shareStepT);
+            shareStepT = setTimeout(() => {
+                const f = container.querySelector('.obs-alert.step-focus');
+                const id = !stepAuto && f && !f.dataset.leaving ? f.dataset.alertId : null;
+                if (id === lastSharedStep) return;
+                lastSharedStep = id;
+                try { window.opener.postMessage({ type: 'OBS_STEP', id }, '*'); } catch (e) {}
+            }, 60);
         }
         // Con "Opacar las demás" prendido siempre hay una destacada: si no elegiste ninguna, la primera (sin mover la pantalla)
         // Mientras no uses la rueda, la destacada es siempre la primera de la lista (también cuando llegan nuevas)
@@ -1104,7 +1118,7 @@
             stepAuto = false;
             if (cur < 0) { if (dir > 0) stepFocus(list[0]); return; }
             const ni = cur + dir;
-            if (ni < 0) { stepAuto = true; if (STEP_DIM) stepFocus(list[0]); else stepFocus(null); scrollArea.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+            if (ni < 0) { stepAuto = true; if (STEP_DIM) stepFocus(list[0]); else stepFocus(null); shareStep(); scrollArea.scrollTo({ top: 0, behavior: 'smooth' }); return; }
             if (ni < list.length) stepFocus(list[ni]);
         }, { passive: false });
         let lastBgCfg = null;
