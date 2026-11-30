@@ -1836,8 +1836,36 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // --- Render Cards & Stats ---
+    // Vista OBS: las donaciones en espera (retraso antes de OBS) no están todavía en la vista del público,
+    // así que se muestran en una franja arriba que solo ves vos, para leerlas, mostrarlas ya o descartarlas
+    function renderHoldStrip() {
+        const box = document.getElementById('obs-hold'); if (!box) return;
+        const held = state.layout === 'obs' ? state.donations.filter(d => d.holdUntil && !d.isRead && !d.blocked).sort((a, b) => a.holdUntil - b.holdUntil) : [];
+        box.classList.toggle('hidden', !held.length);
+        if (!held.length) { box.innerHTML = ''; return; }
+        box.innerHTML = `<div class="oh-title"><i class="fa-solid fa-hourglass-half"></i> En espera <span>Solo las ves vos. Salen en OBS cuando termina la cuenta.</span></div>` + held.map(d => {
+            const pi = platformInfo(d.platform);
+            const left = Math.max(0, Math.ceil((d.holdUntil - Date.now()) / 1000));
+            return `<div class="oh-row" data-act="focus" data-id="${escapeHTML(d.id)}" title="Ver en grande">
+                <span class="oh-dot" style="background:${pi.color}"></span>
+                <strong class="oh-nick">${escapeHTML(panelNick(d.nick))}</strong>
+                <span class="oh-amt">${state.showAmounts ? escapeHTML(d.formattedAmount || '') : ''}</span>
+                <span class="oh-msg">${escapeHTML(d.message || '')}</span>
+                <span class="oh-left" data-until="${d.holdUntil}">${left} s</span>
+                <button type="button" class="btn btn-sm btn-primary" data-act="release" data-id="${escapeHTML(d.id)}"><i class="fa-solid fa-eye"></i> Mostrar ya</button>
+                <button type="button" class="btn btn-sm btn-outline" data-act="discard" data-id="${escapeHTML(d.id)}"><i class="fa-solid fa-xmark"></i> Descartar</button>
+            </div>`;
+        }).join('');
+    }
+    setInterval(() => {
+        const box = document.getElementById('obs-hold');
+        if (!box || box.classList.contains('hidden')) return;
+        box.querySelectorAll('.oh-left').forEach(s => { s.textContent = Math.max(0, Math.ceil((+s.dataset.until - Date.now()) / 1000)) + ' s'; });
+    }, 1000);
+
     function render() {
         const filtered = getFilteredDonations();
+        try { renderHoldStrip(); } catch (e) {}
 
         updateStats();
         updateGoal();
@@ -3736,6 +3764,8 @@ document.addEventListener('DOMContentLoaded', () => {
         speakDonation(d);
         pushToOverlay(d);
         render();
+        // La tenías abierta mientras esperaba: con "Replicar en OBS" entra ya destacada
+        if (state.activeFocusId === id && state.settings.obsMirror) setTimeout(() => { if (state.activeFocusId === id) mirrorFocus(id); }, 700);
     }
     window.releaseHoldNow = releaseHold;
 
@@ -8529,6 +8559,7 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'toggle-read': e.stopPropagation(); window.toggleReadState(id); break;
             case 'save': e.stopPropagation(); window.toggleSavedState(id); break;
             case 'release': e.stopPropagation(); releaseHold(id); break;
+            case 'discard': e.stopPropagation(); { const d = state.donations.find(x => x.id === id); if (d && !d.isRead) window.toggleReadState(id); } releaseHold(id); break;
             case 'user': e.stopPropagation(); openUserMenu(id, el); break;
             case 'focus': if (!e.target.closest('.card-read-action, .msg-link')) window.openFocusModal(id); break;
             case 'db-toggle': window.dbToggleRead(id); break;

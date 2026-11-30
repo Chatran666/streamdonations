@@ -3601,6 +3601,20 @@ html:root.cd-ms.cd-ms .donation-card .card-message { zoom: var(--cd-ms); }
 .hl-line > span { font-size: .85rem; opacity: .8; white-space: nowrap; }
 
 /* Vista OBS dentro de la app */
-.obs-embed { flex: 1; min-height: 0; display: flex; border: 1px solid var(--border-color, rgba(255,255,255,.08)); border-radius: 16px; overflow: hidden;
+.obs-embed { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--border-color, rgba(255,255,255,.08)); border-radius: 16px; overflow: hidden;
     background: repeating-conic-gradient(rgba(127,127,127,.06) 0 25%, transparent 0 50%) 0 0 / 22px 22px; margin-top: 12px; }
-.obs-embed iframe { flex: 1; width: 100%; height: 100%; min-height: 420px; border: 0; background: transparent; color-scheme: normal; }
+.obs-embed iframe { flex: 1; width: 100%; height: auto; min-height: 300px; border: 0; background: transparent; color-scheme: normal; }
+
+/* Vista OBS: franja de donaciones en espera (solo para vos) */
+.obs-hold { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: rgba(245, 158, 11, .08); border-bottom: 1px solid rgba(245, 158, 11, .35); max-height: 40%; overflow-y: auto; }
+.obs-hold.hidden { display: none; }
+.oh-title { font-size: .82rem; font-weight: 700; color: #f5b041; display: flex; align-items: baseline; gap: 8px; }
+.oh-title span { font-weight: 400; color: var(--text-secondary, #9aa); }
+.oh-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; background: rgba(0, 0, 0, .25); cursor: pointer; min-width: 0; }
+.oh-row:hover { background: rgba(0, 0, 0, .4); }
+.oh-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.oh-nick { flex: none; max-width: 22%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oh-amt { flex: none; color: var(--accent-green, #2ecc71); font-weight: 700; }
+.oh-msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary, #bbb); }
+.oh-left { flex: none; font-variant-numeric: tabular-nums; color: #f5b041; min-width: 3ch; text-align: right; }
+.oh-row .btn { flex: none; }
