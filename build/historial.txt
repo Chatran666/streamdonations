@@ -1,3 +1,11 @@
+Novedades de la 3.0.4:
+- Nueva "Vista OBS" (al lado de Unificada y Dividida): ves la lista tal cual la ve tu público, sin abrir otra ventana. Lo que hagas ahí (filtrar, rueda, tilde) se ve igual en el directo.
+- Con retraso antes de OBS, en la Vista OBS las donaciones en espera aparecen arriba solo para vos, con "Mostrar ya" y "Descartar".
+- Lo que marcás con la rueda en la ventana Modo OBS se destaca igual en el directo.
+- "Replicar en OBS" rediseñado, al lado de Modo OBS.
+- Se quitó el botón "Leer siguiente" (la tecla Espacio sigue funcionando).
+- Corrección de errores y mejoras.
+
 Novedades de la 3.0.3:
 - "Replicar en OBS" más simple: con solo prenderlo, la donación que abrís en el panel se destaca en OBS y el resto se atenúa.
 - En modo experto podés elegir cómo se destaca la que estás leyendo: opacar el resto, difuminarlo y agrandar la seleccionada (se combinan, y la agrandada nunca se corta).
