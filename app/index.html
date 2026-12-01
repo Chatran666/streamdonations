@@ -251,6 +251,11 @@
                     </button>
                 </div>
 
+                <!-- Pausar sincronización: OBS queda congelado mientras buscás o borrás (no en Vista OBS) -->
+                <button type="button" class="btn btn-sm btn-outline sync-pause-btn" id="btn-sync-pause" aria-pressed="false" title="OBS deja de seguir lo que hacés en la app, para buscar o borrar tranquilo. Las donaciones nuevas siguen entrando.">
+                    <i class="fa-solid fa-pause"></i> <span>Pausar sincronización</span>
+                </button>
+
                 <!-- Leer siguiente (atajo: barra espaciadora) -->
                 <button class="btn btn-sm btn-outline hidden" id="btn-read-next" title="Leer la siguiente donación pendiente">
                     <i class="fa-solid fa-forward-step"></i> Leer siguiente <kbd class="hotkey-hint">Espacio</kbd>
@@ -270,6 +275,7 @@
 
         <!-- Main Display Feed Area -->
         <!-- Vista OBS dentro de la app: la misma página de OBS, sin abrir otra ventana -->
+        <div class="sync-paused-bar hidden" id="sync-paused-bar" role="status"><i class="fa-solid fa-pause"></i> <span><strong>Sincronización en pausa</strong>: OBS no sigue lo que hacés. Si tildás o eliminás una, igual se va del directo.</span><button type="button" class="btn btn-sm btn-primary" id="btn-sync-resume"><i class="fa-solid fa-play"></i> Reanudar</button></div>
         <section class="obs-embed hidden" id="obs-embed" aria-label="Vista OBS"><div class="obs-hold hidden" id="obs-hold" aria-live="polite"></div><iframe id="obs-embed-frame" title="Vista OBS"></iframe></section>
         <main class="feed-wrapper split-mode" id="feed-wrapper">
             <!-- Columnas por plataforma (vista dividida) -->

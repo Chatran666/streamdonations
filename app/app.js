@@ -3895,7 +3895,24 @@ document.addEventListener('DOMContentLoaded', () => {
         shareObsFilter({ key, sort: state.filter.sort, min: state.filter.minAmount || 0, keys: cols.length ? cols : null }, 'panel');
     }
     // Lo que hacés en la app siempre se ve igual en OBS (menos bloquear, favoritos y los menús, que son solo para vos)
-    function mirrorActive() { return true; }
+    // "Pausar sincronización": mientras está en pausa OBS queda como estaba (las nuevas, el tilde y borrar siguen yendo)
+    function mirrorActive() { return !state.syncPaused || state.layout === 'obs'; }
+    function paintSyncPause() {
+        const b = $('btn-sync-pause'), bar = $('sync-paused-bar'); if (!b || !bar) return;
+        const p = !!state.syncPaused, obsView = state.layout === 'obs';
+        b.classList.toggle('hidden', obsView);
+        b.classList.toggle('on', p); b.setAttribute('aria-pressed', p ? 'true' : 'false');
+        b.querySelector('i').className = p ? 'fa-solid fa-play' : 'fa-solid fa-pause';
+        b.querySelector('span').textContent = p ? 'Reanudar sincronización' : 'Pausar sincronización';
+        bar.classList.toggle('hidden', !p || obsView);
+    }
+    function setSyncPaused(p) {
+        state.syncPaused = !!p;
+        paintSyncPause();
+        if (!state.syncPaused) { mirrorToObs(); mirrorFocus(state.activeFocusId || null); } // al reanudar, OBS muestra lo que tenés ahora
+    }
+    { const b = $('btn-sync-pause'); if (b) b.addEventListener('click', () => setSyncPaused(!state.syncPaused)); }
+    { const r = $('btn-sync-resume'); if (r) r.addEventListener('click', () => setSyncPaused(false)); }
     function paintMirror() {
         const b = $('btn-mirror-obs'); if (!b) return;
         const on = !!state.settings.obsMirror;
@@ -4082,7 +4099,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function applyObsEmbed() {
         const on = state.layout === 'obs';
         const b = $('btn-layout-obs'); if (b) b.classList.toggle('active', on);
-        { const m = $('btn-mirror-obs'); if (m) m.classList.toggle('hidden', on); }
+        if (on && state.syncPaused) state.syncPaused = false; // en Vista OBS lo que hacés es el directo: no hay pausa
+        paintSyncPause();
         applyObsEmbed.was = on;
         $('obs-embed').classList.toggle('hidden', !on);
         els.feedWrapper.classList.toggle('hidden', on);
