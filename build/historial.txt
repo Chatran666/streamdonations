@@ -1,3 +1,7 @@
+Novedades de la 3.0.6:
+- OBS muestra siempre lo mismo que la app: filtros, orden, las columnas de la vista dividida y la tarjeta que abrís. Ya no hace falta el botón "Replicar en OBS".
+- Corrección de errores y mejoras.
+
 Novedades de la 3.0.5:
 - En "Vista OBS" los filtros de arriba (Ordenar, Origen, Monto mín.) cambian la vista y el directo, y se sincronizan con la barra de plataformas de la vista.
 - En "Vista OBS" se oculta "Replicar en OBS": ahí todo se replica solo.
