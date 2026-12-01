@@ -3889,11 +3889,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // "Replicar en OBS": la plataforma y el orden del panel se ven igual en OBS (ventana Modo OBS y fuente por link)
     function mirrorToObs(force) {
         if (!mirrorActive() && !force) return;
-        const on = mirrorActive();
-        shareObsFilter({ key: on ? state.filter.platform || 'all' : 'all', sort: on ? state.filter.sort : 'newest', min: on ? state.filter.minAmount || 0 : 0 }, 'panel');
+        const key = state.filter.platform || 'all';
+        // Vista dividida sin una plataforma elegida: OBS muestra solo las de las columnas elegidas
+        const cols = state.layout === 'split' && key === 'all' ? visiblePlatforms().filter(k => (state.settings.splitColumns || []).includes(k)) : [];
+        shareObsFilter({ key, sort: state.filter.sort, min: state.filter.minAmount || 0, keys: cols.length ? cols : null }, 'panel');
     }
-    // En "Vista OBS" todo se replica solo: los filtros de arriba siempre mandan sobre la vista y el directo
-    function mirrorActive() { return !!state.settings.obsMirror || state.layout === 'obs'; }
+    // Lo que hacés en la app siempre se ve igual en OBS (menos bloquear, favoritos y los menús, que son solo para vos)
+    function mirrorActive() { return true; }
     function paintMirror() {
         const b = $('btn-mirror-obs'); if (!b) return;
         const on = !!state.settings.obsMirror;
@@ -3903,7 +3905,7 @@ document.addEventListener('DOMContentLoaded', () => {
         state.settings.obsMirror = !state.settings.obsMirror;
         persistSettings(); paintMirror(); mirrorToObs(true);
         showToast(state.settings.obsMirror ? 'OBS ahora muestra lo mismo que el panel. Tocá una tarjeta para destacarla en OBS.' : 'OBS vuelve a mostrar todo, sin destacar ninguna', 'info');
-    }); paintMirror(); if (state.settings.obsMirror) setTimeout(() => mirrorToObs(), 0); }
+    }); paintMirror(); setTimeout(() => mirrorToObs(), 0); }
 
     let mirrorMinT = null;
     els.inputMinAmount.addEventListener('input', (e) => {
@@ -4072,6 +4074,7 @@ document.addEventListener('DOMContentLoaded', () => {
         els.btnLayoutSplit.classList.toggle('active', layout === 'split');
         els.btnLayoutUnified.classList.toggle('active', layout === 'unified');
         applyObsEmbed();
+        setTimeout(() => mirrorToObs(), 0); // OBS toma lo que muestra la vista nueva
     }
     els.btnLayoutSplit.classList.toggle('active', state.layout === 'split');
     els.btnLayoutUnified.classList.toggle('active', state.layout === 'unified');
@@ -4080,7 +4083,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const on = state.layout === 'obs';
         const b = $('btn-layout-obs'); if (b) b.classList.toggle('active', on);
         { const m = $('btn-mirror-obs'); if (m) m.classList.toggle('hidden', on); }
-        if (on && applyObsEmbed.was !== true) setTimeout(() => mirrorToObs(), 0); // al entrar: la vista toma los filtros de arriba
         applyObsEmbed.was = on;
         $('obs-embed').classList.toggle('hidden', !on);
         els.feedWrapper.classList.toggle('hidden', on);
@@ -4116,6 +4118,7 @@ document.addEventListener('DOMContentLoaded', () => {
         state.settings.splitColumns = PLATFORM_KEYS.filter(x => cols.has(x));
         persistSettings();
         render();
+        mirrorToObs();
     });
 
     els.btnLayoutSplit.addEventListener('click', () => {
@@ -8273,7 +8276,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!key) return;
         const sort = ['newest', 'oldest', 'highest', 'lowest'].includes(m.sort) ? m.sort : (m.old === true ? 'oldest' : 'newest');
         const min = from === 'panel' ? Math.max(0, parseFloat(m.min) || 0) : (obsFilterShared && obsFilterShared.min) || 0;
-        obsFilterShared = { key, old: sort === 'oldest', sort: from === 'panel' ? sort : (m.old === true ? 'oldest' : 'newest'), min, lock: (from === 'panel' && key !== 'all') || !!(obsFilterShared && obsFilterShared.lock && from !== 'panel') };
+        const keys = from === 'panel' ? (Array.isArray(m.keys) && m.keys.length ? m.keys : null) : (obsFilterShared && obsFilterShared.keys) || null;
+        obsFilterShared = { keys, key, old: sort === 'oldest', sort: from === 'panel' ? sort : (m.old === true ? 'oldest' : 'newest'), min, lock: (from === 'panel' && key !== 'all') || !!(obsFilterShared && obsFilterShared.lock && from !== 'panel') };
         // Con "Replicar en OBS" prendido, lo que se elige en OBS también se ve en el panel
         if (from !== 'panel' && mirrorActive()) {
             const sel = els.selectPlatform;

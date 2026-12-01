@@ -189,8 +189,12 @@
         // Filtro que eligieron en otra pantalla (se aplica tal cual, sin volver a avisar)
         let filterLock = false; // lo eligió el panel con "Replicar en OBS": se mantiene aunque no haya de esa plataforma
         let amtSort = '', minVal = 0; // "Replicar en OBS": orden por monto (highest/lowest) y monto mínimo del panel
-        function applyRemoteFilter(key, old, lock, sort, min) {
+        // Vista dividida en la app: OBS muestra solo las plataformas de las columnas elegidas (null = todas)
+        let pickSet = null;
+        function applyRemoteFilter(key, old, lock, sort, min, keys) {
             if (!FILTER_OPTS.some(o => o.key === key)) return;
+            const ks = Array.isArray(keys) ? keys.filter(k => ['ceneka', 'youtube', 'twitch', 'kick'].includes(k)) : [];
+            pickSet = ks.length ? ks : null;
             obsFilter = key; sortOld = old === true; filterLock = lock === true && key !== 'all';
             amtSort = sort === 'highest' || sort === 'lowest' ? sort : '';
             minVal = Math.max(0, parseFloat(min) || 0);
@@ -201,7 +205,7 @@
         let currentActive = 'all';
         function applyFilter() {
             const bar = document.getElementById('obs-filter');
-            const allowed = allowedPlatforms || ['ceneka', 'youtube', 'twitch', 'kick'];
+            const allowed = (allowedPlatforms || ['ceneka', 'youtube', 'twitch', 'kick']).filter(k => !pickSet || pickSet.includes(k));
             const allAlerts = Array.from(container.querySelectorAll('.obs-alert'));
             // Las de plataformas sin conexión no se muestran
             allAlerts.forEach(a => a.classList.toggle('not-linked', !allowed.includes(a.dataset.platform || 'ceneka')));
@@ -547,7 +551,7 @@
                 mirrorFocusSet(el && !el.dataset.leaving ? el : null);
                 if (STEP && STEP_DIM) { if (el && !el.dataset.leaving) { stepAuto = false; stepFocus(el); } else { stepAuto = true; stepEnsure(); } }
             } else if (e.data && e.data.type === 'SET_FILTER' && !PREVIEW && !FEAT_ZONE) {
-                applyRemoteFilter(e.data.key, e.data.old, e.data.lock, e.data.sort, e.data.min);
+                applyRemoteFilter(e.data.key, e.data.old, e.data.lock, e.data.sort, e.data.min, e.data.keys);
             } else if (PREVIEW && e.data && e.data.type === 'PREVIEW_HL') {
                 // Vista previa del destacado: se suman dos tarjetas de ejemplo y se destaca la del medio un momento
                 const ex = Array.from(container.querySelectorAll('.obs-alert'));
