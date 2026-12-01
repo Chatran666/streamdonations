@@ -1,3 +1,7 @@
+Novedades de la 3.0.7:
+- Nuevo botón "Pausar sincronización": OBS se queda como está mientras buscás o borrás mensajes en la app. Las donaciones nuevas siguen entrando y, al reanudar, OBS muestra lo que tengas en la app.
+- Corrección de errores y mejoras.
+
 Novedades de la 3.0.6:
 - OBS muestra siempre lo mismo que la app: filtros, orden, las columnas de la vista dividida y la tarjeta que abrís. Ya no hace falta el botón "Replicar en OBS".
 - Corrección de errores y mejoras.
