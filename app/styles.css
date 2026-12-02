@@ -3626,3 +3626,6 @@ html:root.cd-ms.cd-ms .donation-card .card-message { zoom: var(--cd-ms); }
 .sync-paused-bar > i { color: #F59E0B; }
 .sync-paused-bar > span { flex: 1; min-width: 0; }
 .sync-paused-bar.hidden { display: none; }
+
+/* Con Opciones abiertas, los avisos suben para no tapar "Guardar cambios" */
+body:has(#modal-settings:not(.hidden)) .toast-container { bottom: 92px; }
