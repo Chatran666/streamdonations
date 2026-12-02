@@ -310,6 +310,11 @@
                     <div class="obs-header-right">
                         <span class="obs-tag ${d.platform || 'ceneka'}" data-el="platform">${({ youtube: '<i class="fa-brands fa-youtube"></i>', twitch: '<i class="fa-brands fa-twitch"></i>', kick: '<i class="fa-solid fa-bolt"></i>' })[d.platform] || '<i class="fa-solid fa-mug-hot"></i>'}${platformLabel}</span>
                         <div class="obs-amount${amtColor ? ' has-amt-color' : ''}${sty.amount ? ' tfx tfx-' + sty.amount.fx : ''}" data-el="amount" style="${amtColor ? '--amt-color:' + amtColor + ';' : ''}${sty.amount ? vars(sty.amount) : ''}"><span class="amt-full">${formattedAmt}</span><span class="amt-split"><b>${numPart}</b><small>${escapeHTML(curLabel)}</small></span></div>
+                        ${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
+                            <button type="button" class="emb-btn" data-emb="save" data-eid="${alertId}" title="Guardar"><i class="fa-regular fa-bookmark"></i></button>
+                            <button type="button" class="emb-btn" data-emb="user" data-eid="${alertId}" title="Opciones de este usuario (bloquear, rango…)"><i class="fa-solid fa-user-gear"></i></button>
+                            <button type="button" class="emb-btn" data-emb="focus" data-eid="${alertId}" title="Abrir en grande"><i class="fa-solid fa-expand"></i></button>
+                        </span>` : ''}
                         <button class="obs-btn-dismiss" data-dismiss="${alertId}" title="Marcar leída">
                             <i class="fa-solid fa-check ico-check"></i>${EYE_SVG}
                         </button>
@@ -550,6 +555,10 @@
                 const el = e.data.id ? container.querySelector('[data-alert-id="' + String(e.data.id).replace(/[^A-Za-z0-9_.-]/g, '') + '"]') : null;
                 mirrorFocusSet(el && !el.dataset.leaving ? el : null);
                 if (STEP && STEP_DIM) { if (el && !el.dataset.leaving) { stepAuto = false; stepFocus(el); } else { stepAuto = true; stepEnsure(); } }
+            } else if (e.data && e.data.type === 'EMBED_SAVED' && EMBED) {
+                // Cuáles tenés guardadas (para pintar el marcador en tus botones)
+                const ids = new Set(Array.isArray(e.data.ids) ? e.data.ids : []);
+                document.querySelectorAll('[data-emb="save"]').forEach(b => { const on = ids.has(b.dataset.eid); b.classList.toggle('on', on); b.querySelector('i').className = (on ? 'fa-solid' : 'fa-regular') + ' fa-bookmark'; b.title = on ? 'Guardada' : 'Guardar'; });
             } else if (e.data && e.data.type === 'SET_FILTER' && !PREVIEW && !FEAT_ZONE) {
                 applyRemoteFilter(e.data.key, e.data.old, e.data.lock, e.data.sort, e.data.min, e.data.keys);
             } else if (PREVIEW && e.data && e.data.type === 'PREVIEW_HL') {
@@ -1244,6 +1253,13 @@
         document.addEventListener('click', (e) => {
             const f = e.target.closest('[data-filter]');
             if (f) { setFilter(f.dataset.filter); return; }
+            const t = e.target.closest('[data-emb]');
+            if (t && EMBED && PANEL_WIN) { // botones que son solo para vos (no salen en el directo)
+                e.stopPropagation();
+                const r = t.getBoundingClientRect();
+                PANEL_WIN.postMessage({ type: 'EMBED_ACT', act: t.dataset.emb, id: t.dataset.eid, rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } }, '*');
+                return;
+            }
             const d = e.target.closest('[data-dismiss]');
             if (d) dismissAndMarkRead(d.dataset.dismiss);
         });

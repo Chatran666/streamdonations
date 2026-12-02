@@ -420,7 +420,7 @@ document.addEventListener('DOMContentLoaded', () => {
         state.settings.obsDuration = 0; // por defecto las alertas quedan en OBS hasta marcarlas como leídas
         state.settings._obsStayMigrated = true;
     }
-    state.layout = ['split', 'obs'].includes(state.settings.layout) ? state.settings.layout : 'unified';
+    state.layout = 'obs'; // una sola vista: lo que ves en la app es lo que ve tu público
     document.documentElement.classList.toggle('hotkeys-off', !state.settings.hotkeys);
     state.soundEnabled = state.settings.soundEnabled === true;
     state.ttsEnabled = state.settings.ttsEnabled === true;
@@ -1779,8 +1779,8 @@ document.addEventListener('DOMContentLoaded', () => {
             // Si estamos en modo "Chats Leídos", solo muestra item.isRead.
             if (state.showOnlySaved) {
                 if (!item.saved) return false;
-            } else if (state.showOnlyRead ? !item.isRead : item.isRead) {
-                return false;
+            } else if (state.showOnlyRead ? !item.isRead : (item.isRead && !(state.layout === 'obs' && state.filter.search))) {
+                return false; // buscando: aparecen también las leídas
             }
 
             if (state.filter.search) {
@@ -1867,6 +1867,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function render() {
         const filtered = getFilteredDonations();
         try { renderHoldStrip(); } catch (e) {}
+        try { applyObsEmbed(); const w = embedWin(); if (w) w.postMessage({ type: 'EMBED_SAVED', ids: state.donations.filter(d => d.saved && !d.isRead).map(d => d.id) }, '*'); } catch (e) {}
 
         updateStats();
         updateGoal();
@@ -2814,6 +2815,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (bb) bb.addEventListener('click', () => { toggleBlockUser(item.nick, test); closeUserMenu(); });
     }
     function closeUserMenu() { const m = $('user-menu'); if (m) m.classList.add('hidden'); }
+    window.addEventListener('blur', () => setTimeout(() => { if (document.activeElement && document.activeElement.id === 'obs-embed-frame') closeUserMenu(); }, 0)); // click dentro de la vista
     document.addEventListener('click', (e) => { if (!e.target.closest('#user-menu') && !e.target.closest('[data-act="user"]')) closeUserMenu(); });
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeUserMenu();
@@ -2917,6 +2919,18 @@ document.addEventListener('DOMContentLoaded', () => {
             applyTextScales();
             console.log("📺 Ventana de Modo OBS conectada y sincronizada.");
             syncUnreadToOverlay();
+        } else if (event.data && event.data.type === 'EMBED_ACT' && event.source === embedWin()) {
+            // Botones "solo para vos" de la vista: guardar, opciones del usuario, abrir en grande
+            const id = typeof event.data.id === 'string' ? event.data.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : '';
+            if (!state.donations.some(d => d.id === id)) return;
+            if (event.data.act === 'save') window.toggleSavedState(id);
+            else if (event.data.act === 'focus') window.openFocusModal(id);
+            else if (event.data.act === 'user') {
+                const fr = $('obs-embed-frame').getBoundingClientRect(), r = event.data.rect || {};
+                const n = v => Number.isFinite(+v) ? +v : 0;
+                const box = { left: fr.left + n(r.left), right: fr.left + n(r.right), top: fr.top + n(r.top), bottom: fr.top + n(r.bottom) };
+                openUserMenu(id, { getBoundingClientRect: () => box });
+            }
         } else if (event.data && event.data.type === 'OBS_STEP') {
             // La que destacaste con la rueda en la ventana "Modo OBS": también en el directo
             const id = typeof event.data.id === 'string' ? event.data.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : null;
@@ -3896,15 +3910,30 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // Lo que hacés en la app siempre se ve igual en OBS (menos bloquear, favoritos y los menús, que son solo para vos)
     // "Pausar sincronización": mientras está en pausa OBS queda como estaba (las nuevas, el tilde y borrar siguen yendo)
-    function mirrorActive() { return !state.syncPaused || state.layout === 'obs'; }
+    // Tu lista personal (Leídas, Guardados o una búsqueda): la ves solo vos y OBS no cambia
+    function personalView() { return !!(state.showOnlyRead || state.showOnlySaved || (state.filter.search || '').trim()); }
+    function mirrorActive() { return !personalView() && !state.syncPaused; }
     function paintSyncPause() {
         const b = $('btn-sync-pause'), bar = $('sync-paused-bar'); if (!b || !bar) return;
-        const p = !!state.syncPaused, obsView = state.layout === 'obs';
-        b.classList.toggle('hidden', obsView);
-        b.classList.toggle('on', p); b.setAttribute('aria-pressed', p ? 'true' : 'false');
-        b.querySelector('i').className = p ? 'fa-solid fa-play' : 'fa-solid fa-pause';
-        b.querySelector('span').textContent = p ? 'Reanudar sincronización' : 'Pausar sincronización';
-        bar.classList.toggle('hidden', !p || obsView);
+        b.classList.add('hidden');
+        const pv = personalView();
+        bar.classList.toggle('hidden', !pv);
+        if (pv) {
+            const what = state.showOnlySaved ? 'tus guardadas' : state.showOnlyRead ? 'las leídas' : 'la búsqueda';
+            bar.querySelector('span').innerHTML = `<strong>${what === 'la búsqueda' ? 'Estás buscando' : 'Estás viendo ' + what}</strong>: esta lista la ves solo vos, OBS no cambia. Si tildás o eliminás una, igual se va del directo.`;
+            const r = $('btn-sync-resume'); if (r) r.innerHTML = '<i class="fa-solid fa-video"></i> Volver a la vista';
+        }
+    }
+    function leavePersonalView() {
+        if (state.showOnlySaved) setSavedView(false);
+        if (state.showOnlyRead) {
+            state.showOnlyRead = false;
+            els.btnToggleReadView.classList.remove('active-archive');
+            if (els.readViewIcon) els.readViewIcon.className = 'fa-solid fa-box-archive';
+            if (els.readViewText) els.readViewText.textContent = 'Leídas';
+        }
+        if (state.filter.search) { state.filter.search = ''; els.inputSearch.value = ''; }
+        render();
     }
     function setSyncPaused(p) {
         state.syncPaused = !!p;
@@ -3912,7 +3941,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!state.syncPaused) { mirrorToObs(); mirrorFocus(state.activeFocusId || null); } // al reanudar, OBS muestra lo que tenés ahora
     }
     { const b = $('btn-sync-pause'); if (b) b.addEventListener('click', () => setSyncPaused(!state.syncPaused)); }
-    { const r = $('btn-sync-resume'); if (r) r.addEventListener('click', () => setSyncPaused(false)); }
+    { const r = $('btn-sync-resume'); if (r) r.addEventListener('click', () => { if (personalView()) leavePersonalView(); else setSyncPaused(false); }); }
     function paintMirror() {
         const b = $('btn-mirror-obs'); if (!b) return;
         const on = !!state.settings.obsMirror;
@@ -4097,11 +4126,14 @@ document.addEventListener('DOMContentLoaded', () => {
     els.btnLayoutUnified.classList.toggle('active', state.layout === 'unified');
     // "Vista OBS": en lugar de la lista del panel, la página de OBS tal cual la ve tu público
     function applyObsEmbed() {
-        const on = state.layout === 'obs';
+        const on = state.layout === 'obs' && !personalView();
         const b = $('btn-layout-obs'); if (b) b.classList.toggle('active', on);
-        if (on && state.syncPaused) state.syncPaused = false; // en Vista OBS lo que hacés es el directo: no hay pausa
+        if (state.syncPaused) state.syncPaused = false;
         paintSyncPause();
+        // Al volver de tu lista personal, OBS vuelve a seguir los filtros de arriba
+        if (on && applyObsEmbed.was === false) setTimeout(() => mirrorToObs(), 0);
         applyObsEmbed.was = on;
+        { const pg = document.querySelector('.period-group'); if (pg) pg.classList.toggle('hidden', on); } // el período es solo para tu lista
         $('obs-embed').classList.toggle('hidden', !on);
         els.feedWrapper.classList.toggle('hidden', on);
         const f = $('obs-embed-frame');
