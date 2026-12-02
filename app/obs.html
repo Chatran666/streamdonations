@@ -239,6 +239,27 @@
             transition: all 0.2s ease;
         }
 
+        /* Resumen del directo en pantalla */
+        #sd-summary { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 24px; pointer-events: none; opacity: 0; transition: opacity .4s ease; }
+        #sd-summary.on { opacity: 1; }
+        #sd-summary .sm-card { width: min(560px, 92vw); max-height: 92vh; overflow: hidden; padding: 28px 32px; border-radius: 22px; text-align: center;
+            background: rgba(var(--obs-card-rgb, var(--obs-bg-rgb, 20,16,40)), .94); border: 2px solid var(--obs-accent, #A855F7); color: #fff;
+            box-shadow: 0 20px 60px rgba(0,0,0,.6), 0 0 40px rgba(var(--obs-accent-rgb, 168,85,247), .3); transform: translateY(14px) scale(.98); transition: transform .45s cubic-bezier(.16,1,.3,1); }
+        #sd-summary.on .sm-card { transform: none; }
+        .sm-kicker { font-size: .85rem; opacity: .75; }
+        .sm-title { font-size: 2.3rem; font-weight: 900; margin: 4px 0 6px; }
+        .sm-total { font-size: 2.6rem; font-weight: 900; color: #4ADE80; line-height: 1.1; }
+        .sm-count { font-size: .95rem; opacity: .8; margin-bottom: 14px; }
+        .sm-plats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 16px; }
+        .sm-plat { display: inline-flex; gap: 6px; align-items: baseline; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.08); font-size: .85rem; border-left: 4px solid #888; }
+        .sm-plat.ceneka { border-color: #F59E0B; } .sm-plat.youtube { border-color: #EF4444; } .sm-plat.twitch { border-color: #A855F7; } .sm-plat.kick { border-color: #53FC18; }
+        .sm-sub { font-weight: 800; color: #FCD34D; margin: 4px 0 8px; }
+        .sm-top { list-style: none; padding: 0; margin: 0 auto 10px; max-width: 420px; counter-reset: sm; }
+        .sm-top li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 1.05rem; counter-increment: sm; }
+        .sm-top li::before { content: counter(sm) "."; font-weight: 900; color: #FCD34D; min-width: 1.4em; text-align: left; }
+        .sm-nick { flex: 1; text-align: left; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .sm-amt { color: #4ADE80; font-weight: 800; }
+        .sm-big { font-size: .9rem; opacity: .85; margin-top: 6px; }
         /* Vista OBS dentro de la app: botones solo para vos, aparecen al pasar el mouse */
         /* Arriba al centro de la tarjeta, siempre a la vista (solo en la vista de la app; el público no los ve) */
         .emb-tools { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 20; display: inline-flex; gap: 4px; opacity: .8; transition: opacity .15s; }

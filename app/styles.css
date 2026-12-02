@@ -490,28 +490,6 @@ body {
     transform: translateX(14px);
 }
 
-/* Layout Switcher */
-.layout-toggle {
-    display: flex;
-    background: rgba(var(--shade-rgb), calc(0.3 * var(--shade-k)));
-    border-radius: 6px;
-    padding: 2px;
-    border: 1px solid var(--border-color);
-}
-.btn-layout {
-    background: transparent;
-    border: none;
-    color: var(--text-muted);
-    padding: 4px 8px;
-    border-radius: 4px;
-    font-size: 0.74rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-.btn-layout.active {
-    background: rgba(var(--ink-rgb), 0.12);
-    color: var(--text-primary);
-}
 
 /* Main Feed Layout */
 .feed-wrapper {
@@ -2112,7 +2090,6 @@ kbd {
 @media (max-width: 720px) { .platform-toggles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Vista unificada / dividida */
-.btn-layout { display: inline-flex; align-items: center; gap: 5px; }
 .layout-label { font-weight: 600; }
 .column-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .column-chips.hidden { display: none; }
@@ -3590,10 +3567,6 @@ html:root.cd-ns.cd-ns .donation-card .donor-nick-text { zoom: var(--cd-ns); }
 html:root.cd-ms.cd-ms .donation-card .card-message { zoom: var(--cd-ms); }
 
 /* "Replicar en OBS": un botón más de la barra (mismo tamaño), con un puntito que se prende en verde */
-.mirror-pill .mp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #6B7280; margin-right: 2px; transition: background .18s, box-shadow .18s; }
-.btn.mirror-pill.on { border-color: rgba(74, 222, 128, .6); color: var(--text-primary, #fff); background: rgba(74, 222, 128, .08); }
-.mirror-pill.on .mp-dot { background: #4ADE80; box-shadow: 0 0 0 3px rgba(74, 222, 128, .22); }
-:root[data-mode="light"] .btn.mirror-pill.on { color: #14532D; border-color: #16A34A; background: rgba(22, 163, 74, .08); }
 
 .hl-row { align-items: flex-start; }
 .hl-ctrls { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
@@ -3619,8 +3592,7 @@ html:root.cd-ms.cd-ms .donation-card .card-message { zoom: var(--cd-ms); }
 .oh-left { flex: none; font-variant-numeric: tabular-nums; color: #f5b041; min-width: 3ch; text-align: right; }
 .oh-row .btn { flex: none; }
 
-/* Pausar sincronización */
-.btn.sync-pause-btn.on { border-color: rgba(245, 158, 11, .7); color: #F59E0B; background: rgba(245, 158, 11, .1); }
+/* Aviso de la lista personal */
 .sync-paused-bar { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; font-size: .85rem;
     background: rgba(245, 158, 11, .1); border: 1px solid rgba(245, 158, 11, .45); color: var(--text-primary, #fff); }
 .sync-paused-bar > i { color: #F59E0B; }
@@ -3629,3 +3601,7 @@ html:root.cd-ms.cd-ms .donation-card .card-message { zoom: var(--cd-ms); }
 
 /* Con Opciones abiertas, los avisos suben para no tapar "Guardar cambios" */
 body:has(#modal-settings:not(.hidden)) .toast-container { bottom: 92px; }
+
+/* Resumen del directo: botones */
+#modal-session .modal-footer { flex-wrap: wrap; gap: 8px; }
+#btn-session-obs.on { border-color: rgba(74, 222, 128, .7); color: #4ADE80; background: rgba(74, 222, 128, .1); }

@@ -126,7 +126,6 @@ document.addEventListener('DOMContentLoaded', () => {
             bigSoundFileName: '',
             // Efecto visual para donaciones grandes
             fxEnabled: false, fxMin: 10000, fxType: 'pulse', fxColor: '#FFD700', fxPanel: true, fxObs: true,
-            obsMirror: false,
             obsHlDim: true, obsHlBlur: 0, obsHlGrow: 0, // cómo se destaca la que leés (Replicar en OBS): opacar el resto, difuminarlo (0-3) y agrandarla (0, 8, 14, 20 %) // "Replicar en OBS": el filtro de plataforma y el orden del panel también en OBS
             fxStyle: 'arcoiris', // estilo para las donaciones grandes
             // Segunda fuente de OBS: "Destacadas" (las grandes y las de las personas que elijas)
@@ -202,7 +201,6 @@ document.addEventListener('DOMContentLoaded', () => {
             obsShowBtn: false, // mostrar el tilde u ojito en la fuente de OBS por link (lo ve el público)
             obsEnter: 'pop', // Cómo aparece en OBS
             readIcon: 'check', // Ícono de "leído": tilde u ojo
-            obsStep: false, obsStepDim: true, // Leer de a una con la rueda en la ventana OBS
             obsCard: null, // Imagen de esquina y de fondo de las tarjetas de OBS
             statsMode: 'normal', statsSize: 100, // Contadores de arriba: normal, compacto u ocultos, y su tamaño
             obsGap: null, // Separación entre tarjetas de OBS en px (null = la del diseño)
@@ -338,6 +336,11 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {}
     // 2.9.11: el diseño "Compacto" se sacó; quien lo tenía pasa a "Tarjeta"
     if (state.settings.obsDesign === 'compacto') state.settings.obsDesign = 'tarjeta';
+    // 1.0.1: con una sola vista, el mínimo "del panel" y el "de OBS" son lo mismo: queda solo el de OBS
+    if ((state.settings.minDisplayAmount || 0) > 0) {
+        if (!(state.settings.obsMinAmount > 0)) state.settings.obsMinAmount = state.settings.minDisplayAmount;
+        state.settings.minDisplayAmount = 0;
+    }
     if (state.settings.panelDesign === 'compacto') state.settings.panelDesign = 'tarjeta';
     // Cada opción tiene que ser del tipo que espera la app (una copia vieja, rota o armada a propósito no la rompe)
     Object.keys(SETTINGS_DEFAULTS).forEach(k => {
@@ -1432,8 +1435,6 @@ document.addEventListener('DOMContentLoaded', () => {
         readViewText: document.getElementById('read-view-text'),
         badgeReadCount: document.getElementById('badge-read-count'),
         
-        btnLayoutSplit: document.getElementById('btn-layout-split'),
-        btnLayoutUnified: document.getElementById('btn-layout-unified'),
         feedWrapper: document.getElementById('feed-wrapper'),
         colCeneka: document.getElementById('col-ceneka'),
         colYoutube: document.getElementById('col-youtube'),
@@ -2484,7 +2485,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // ==========================================================================
     const TOUR = [
         { target: null, icon: 'fa-hand-sparkles', title: '¡Bienvenido a StreamDonations!',
-          text: 'Te muestro en 5 pasos lo básico: dónde prender el sonido y la voz, los filtros y cómo conectar tu cuenta para que lleguen las donaciones.' },
+          text: 'Te muestro en 6 pasos lo básico: qué es esta lista, dónde prender el sonido y la voz, los filtros y cómo conectar tu cuenta para que lleguen las donaciones.' },
+        { target: '#obs-embed', title: 'Lo que ves es lo que ve tu público',
+          text: 'Esta lista es <strong>igual a tu directo</strong>. Click en una donación: se abre en grande y se destaca en OBS. Con la rueda o la barra destacás de a una. Los botoncitos de arriba de cada tarjeta (guardar, usuario, abrir) son solo para vos.' },
         { target: '#btn-toggle-sound', title: 'Sonido de alerta',
           text: 'Viene <strong>apagado</strong>. Tocá este botón para que suene un aviso con cada donación. El tipo de sonido y el volumen se eligen en Opciones → Sonido y voz.' },
         { target: '#btn-toggle-tts', title: 'Lectura en voz alta',
@@ -2931,8 +2934,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (event.data && event.data.type === 'OBS_OVERLAY_READY') {
             if (event.source !== embedWin()) state.overlayWindow = event.source;
             applyTextScales();
+            if (wsSummary) try { event.source.postMessage(wsSummary, '*'); } catch (e) {}
             console.log("📺 Ventana de Modo OBS conectada y sincronizada.");
             syncUnreadToOverlay();
+        } else if (event.data && event.data.type === 'EMBED_HOTKEY' && event.source === embedWin()) {
+            // Teclas apretadas con el foco dentro de la vista: hacen lo mismo que en el resto de la app
+            const k = String(event.data.key || '').slice(0, 12), c = String(event.data.code || '').slice(0, 16);
+            document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: c, bubbles: true }));
         } else if (event.data && event.data.type === 'EMBED_ACT' && event.source === embedWin()) {
             // Botones "solo para vos" de la vista: guardar, opciones del usuario, abrir en grande
             const id = typeof event.data.id === 'string' ? event.data.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : '';
@@ -2949,7 +2957,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // La que destacaste con la rueda en la ventana "Modo OBS": también en el directo
             const id = typeof event.data.id === 'string' ? event.data.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : null;
             obsWsSend({ type: 'FOCUS_ALERT', id: id || null });
-            if (event.source === embedWin()) overlayPost({ type: 'FOCUS_ALERT', id: id || null }); // la vista muestra el mismo resaltado que el directo
+            overlayPost({ type: 'FOCUS_ALERT', id: id || null }); // la vista y la ventana muestran el mismo resaltado que el directo
         } else if (event.data && event.data.type === 'OBS_FILTER') {
             shareObsFilter(event.data, 'window');
         } else if (event.data && event.data.type === 'MARK_READ') {
@@ -3924,13 +3932,11 @@ document.addEventListener('DOMContentLoaded', () => {
         shareObsFilter({ key, sort: state.filter.sort, min: state.filter.minAmount || 0, keys: cols.length ? cols : null }, 'panel');
     }
     // Lo que hacés en la app siempre se ve igual en OBS (menos bloquear, favoritos y los menús, que son solo para vos)
-    // "Pausar sincronización": mientras está en pausa OBS queda como estaba (las nuevas, el tilde y borrar siguen yendo)
     // Tu lista personal (Leídas, Guardados o una búsqueda): la ves solo vos y OBS no cambia
     function personalView() { return !!(state.showOnlyRead || state.showOnlySaved || (state.filter.search || '').trim()); }
-    function mirrorActive() { return !personalView() && !state.syncPaused; }
+    function mirrorActive() { return !personalView(); }
     function paintSyncPause() {
-        const b = $('btn-sync-pause'), bar = $('sync-paused-bar'); if (!b || !bar) return;
-        b.classList.add('hidden');
+        const bar = $('sync-paused-bar'); if (!bar) return;
         const pv = personalView();
         bar.classList.toggle('hidden', !pv);
         if (pv) {
@@ -3950,23 +3956,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (state.filter.search) { state.filter.search = ''; els.inputSearch.value = ''; }
         render();
     }
-    function setSyncPaused(p) {
-        state.syncPaused = !!p;
-        paintSyncPause();
-        if (!state.syncPaused) { mirrorToObs(); mirrorFocus(state.activeFocusId || null); } // al reanudar, OBS muestra lo que tenés ahora
-    }
-    { const b = $('btn-sync-pause'); if (b) b.addEventListener('click', () => setSyncPaused(!state.syncPaused)); }
-    { const r = $('btn-sync-resume'); if (r) r.addEventListener('click', () => { if (personalView()) leavePersonalView(); else setSyncPaused(false); }); }
-    function paintMirror() {
-        const b = $('btn-mirror-obs'); if (!b) return;
-        const on = !!state.settings.obsMirror;
-        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    }
-    { const b = $('btn-mirror-obs'); if (b) b.addEventListener('click', () => {
-        state.settings.obsMirror = !state.settings.obsMirror;
-        persistSettings(); paintMirror(); mirrorToObs(true);
-        showToast(state.settings.obsMirror ? 'OBS ahora muestra lo mismo que el panel. Tocá una tarjeta para destacarla en OBS.' : 'OBS vuelve a mostrar todo, sin destacar ninguna', 'info');
-    }); paintMirror(); setTimeout(() => mirrorToObs(), 0); }
+    { const r = $('btn-sync-resume'); if (r) r.addEventListener('click', leavePersonalView); }
+    setTimeout(() => mirrorToObs(), 0);
 
     let mirrorMinT = null;
     els.inputMinAmount.addEventListener('input', (e) => {
@@ -4127,23 +4118,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Layout Switching
-    function setLayout(layout) {
-        state.layout = layout;
-        state.settings.layout = layout;
-        persistSettings();
-        els.btnLayoutSplit.classList.toggle('active', layout === 'split');
-        els.btnLayoutUnified.classList.toggle('active', layout === 'unified');
-        applyObsEmbed();
-        setTimeout(() => mirrorToObs(), 0); // OBS toma lo que muestra la vista nueva
-    }
-    els.btnLayoutSplit.classList.toggle('active', state.layout === 'split');
-    els.btnLayoutUnified.classList.toggle('active', state.layout === 'unified');
     // "Vista OBS": en lugar de la lista del panel, la página de OBS tal cual la ve tu público
     function applyObsEmbed() {
         const on = state.layout === 'obs' && !personalView();
-        const b = $('btn-layout-obs'); if (b) b.classList.toggle('active', on);
-        if (state.syncPaused) state.syncPaused = false;
         paintSyncPause();
         // Al volver de tu lista personal, OBS vuelve a seguir los filtros de arriba
         if (on && applyObsEmbed.was === false) setTimeout(() => mirrorToObs(), 0);
@@ -4158,7 +4135,6 @@ document.addEventListener('DOMContentLoaded', () => {
             f.src = 'obs.html#embed=1';
         }
     }
-    { const b = $('btn-layout-obs'); if (b) b.addEventListener('click', () => { setLayout('obs'); render(); }); }
     setTimeout(applyObsEmbed, 0);
 
     // Botones para elegir qué columnas ver en la vista dividida (con la cantidad de pendientes)
@@ -4186,15 +4162,6 @@ document.addEventListener('DOMContentLoaded', () => {
         mirrorToObs();
     });
 
-    els.btnLayoutSplit.addEventListener('click', () => {
-        setLayout('split');
-        render();
-    });
-
-    els.btnLayoutUnified.addEventListener('click', () => {
-        setLayout('unified');
-        render();
-    });
 
     // Toggles for Sound & TTS (íconos del encabezado)
     function syncHeaderToggles() {
@@ -4984,6 +4951,63 @@ document.addEventListener('DOMContentLoaded', () => {
             lines.push('¡Gracias! ' + top.map(t => `${t.nick} (${formatSummary(t.sum)})`).join(', '));
         }
         return lines.join('\n');
+    }
+
+    // Datos del resumen para mostrarlo en OBS o guardarlo como imagen (sin mails ni mensajes: solo nicks y montos)
+    function sessionSummaryData() {
+        const list = sessionDonations();
+        const since = new Date(state.settings.sessionStart || Date.now());
+        const big = list.filter(d => !d.blocked).reduce((m, d) => (toARS(d) || 0) > (m ? toARS(m) || 0 : -1) ? d : m, null);
+        return {
+            date: since.toLocaleDateString('es-AR'),
+            count: list.length,
+            total: formatSummary(summarize(list)),
+            plats: activePlatforms().map(k => { const sub = list.filter(d => platformKey(d.platform) === k); return { k, label: k === 'youtube' ? 'Super Chats' : PLATFORMS[k].label, text: formatSummary(summarize(sub)), n: sub.length }; }).filter(x => x.n),
+            top: topDonors(list, 5).map(t => ({ nick: String(t.nick || '').slice(0, 40), k: platformKey(t.platform), text: formatSummary(t.sum) })),
+            big: big ? { nick: String(big.nick || '').slice(0, 40), text: big.formattedAmount } : null
+        };
+    }
+    // "Mostrar en OBS": pantalla de agradecimiento con el resumen (queda hasta que la quitás)
+    let summaryOnObs = false, wsSummary = null;
+    function setSummaryOnObs(on) {
+        summaryOnObs = !!on;
+        const msg = on ? { type: 'SUMMARY_SHOW', data: sessionSummaryData() } : { type: 'SUMMARY_HIDE' };
+        wsSummary = on ? msg : null;
+        overlayPost(msg); obsWsSend(msg);
+        const b = $('btn-session-obs');
+        if (b) { b.classList.toggle('on', summaryOnObs); b.setAttribute('aria-pressed', summaryOnObs ? 'true' : 'false'); b.querySelector('span').textContent = summaryOnObs ? 'Quitar de OBS' : 'Mostrar en OBS'; }
+    }
+    // "Guardar imagen": el resumen como imagen (PNG) para compartir
+    function saveSessionImage() {
+        const s = sessionSummaryData();
+        const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+        const g = c.getContext('2d');
+        const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#140f2b'); bg.addColorStop(1, '#2a1240');
+        g.fillStyle = bg; g.fillRect(0, 0, W, H);
+        const font = (w, px) => `${w} ${px}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
+        const fit = (t, max) => { t = String(t); while (g.measureText(t).width > max && t.length > 1) t = t.slice(0, -2) + '…'; return t; };
+        g.textAlign = 'center'; g.fillStyle = '#C4B5FD'; g.font = font(700, 34); g.fillText('Resumen del directo · ' + s.date, W / 2, 110);
+        g.fillStyle = '#fff'; g.font = font(800, 72); g.fillText('¡Gracias!', W / 2, 205);
+        g.font = font(900, 96); g.fillStyle = '#4ADE80'; g.fillText(fit(s.total, W - 120), W / 2, 335);
+        g.font = font(600, 34); g.fillStyle = '#E5E7EB'; g.fillText(s.count + (s.count === 1 ? ' donación' : ' donaciones'), W / 2, 390);
+        const COL = { ceneka: '#F59E0B', youtube: '#EF4444', twitch: '#A855F7', kick: '#53FC18' };
+        let y = 470;
+        g.textAlign = 'left';
+        s.plats.forEach(p => { g.fillStyle = COL[p.k] || '#888'; g.beginPath(); g.arc(150, y - 12, 10, 0, 7); g.fill(); g.fillStyle = '#D1D5DB'; g.font = font(600, 32); g.fillText(p.label, 175, y); g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = font(800, 32); g.fillText(fit(p.text, 420), W - 140, y); g.textAlign = 'left'; y += 56; });
+        y += 30; g.fillStyle = '#FCD34D'; g.font = font(800, 40); g.fillText('Top donadores', 140, y); y += 66;
+        if (!s.top.length) { g.fillStyle = '#9CA3AF'; g.font = font(500, 32); g.fillText('Todavía no hay donaciones en este directo.', 140, y); }
+        s.top.forEach((t, i) => { g.fillStyle = i === 0 ? '#FCD34D' : '#9CA3AF'; g.font = font(900, 36); g.fillText((i + 1) + '.', 140, y); g.fillStyle = '#fff'; g.font = font(700, 36); g.fillText(fit(t.nick, 520), 200, y); g.textAlign = 'right'; g.fillStyle = '#4ADE80'; g.fillText(fit(t.text, 300), W - 140, y); g.textAlign = 'left'; y += 64; });
+        if (s.big) { y += 20; g.fillStyle = '#C4B5FD'; g.font = font(600, 30); g.fillText(fit('Donación más grande: ' + s.big.nick + ' · ' + s.big.text, W - 280), 140, y); }
+        g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.35)'; g.font = font(600, 24); g.fillText('StreamDonations', W / 2, H - 50);
+        c.toBlob(blob => {
+            if (!blob) { showToast('No se pudo armar la imagen', 'warning'); return; }
+            const d = new Date(), pad = n => String(n).padStart(2, '0');
+            const name = `resumen_directo_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.png`;
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+            document.body.appendChild(a); a.click();
+            setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+            showToast(`Imagen "${name}" guardada`, 'success');
+        }, 'image/png');
     }
 
     function openSessionModal() {
@@ -5932,6 +5956,8 @@ document.addEventListener('DOMContentLoaded', () => {
         $('btn-open-session').addEventListener('click', openSessionModal);
         $('btn-close-session').addEventListener('click', closeSessionModal);
         $('btn-session-new').addEventListener('click', startNewSession);
+        $('btn-session-obs').addEventListener('click', () => setSummaryOnObs(!summaryOnObs));
+        $('btn-session-image').addEventListener('click', saveSessionImage);
         $('btn-session-copy').addEventListener('click', () => {
             const text = sessionSummaryText();
             const done = () => showToast('Resumen copiado al portapapeles', 'success');
@@ -5942,8 +5968,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        // Leer siguiente
-        $('btn-read-next').addEventListener('click', readNext);
 
         // Probar el filtro de palabras con lo que está escrito (sin guardar)
         const censorPreview = () => {
@@ -5989,6 +6013,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (settingsOpen || sessionOpen || dbOpen || !$('modal-link').classList.contains('hidden')) return;
             if (!state.settings.hotkeys || !$('tour').classList.contains('hidden')) return; // atajos apagados
 
+            // Flechas y Enter: moverse por la lista y abrir la destacada (también se ve en el directo)
+            const focusOpen = !els.modalFocus.classList.contains('hidden');
+            const nav = { ArrowDown: 'down', ArrowUp: 'up', Enter: 'open' }[e.key];
+            if (nav && !focusOpen && !personalView() && embedWin()) {
+                if (nav === 'open' && e.target && e.target.closest && e.target.closest('button, a')) return;
+                e.preventDefault();
+                embedWin().postMessage({ type: 'EMBED_KEY', key: nav }, '*');
+                return;
+            }
             if (e.code === 'Space' || e.key === ' ') {
                 e.preventDefault(); // evita que la barra "aprete" el último botón tocado
                 hotkeyAction('next');
@@ -6008,6 +6041,7 @@ document.addEventListener('DOMContentLoaded', () => {
         else if (k === 'mark') {
             const id = state.activeFocusId;
             if (id) { window.toggleReadState(id); window.closeFocusModal(); }
+            else if (embedWin() && !personalView()) embedWin().postMessage({ type: 'EMBED_KEY', key: 'mark' }, '*'); // la destacada en la lista
             else showToast('Abrí una donación (o usá Espacio) para marcarla con M', 'info');
         } else if (k === 'stop') {
             stopAllSpeech(); if (typeof stopLocalSpeech === 'function') stopLocalSpeech();
@@ -7658,7 +7692,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         $('btn-obs-preview').addEventListener('click', () => {
             if (!overlayAny()) {
-                showToast('Elegí "Vista OBS" (al lado de Unificada y Dividida) para ver el ejemplo al cerrar Opciones', 'info');
+                showToast('Cerrá Opciones para ver el ejemplo en la lista', 'info');
             }
             const sample = {
                 id: 'preview_' + Date.now(), platform: 'ceneka', nick: 'Ejemplo', amount: 1500, currency: 'ARS',
@@ -8269,6 +8303,7 @@ document.addEventListener('DOMContentLoaded', () => {
         obsWsSend({ type: 'RESET' }, only);
         if (lastObsStylePayload) obsWsSend({ type: 'STYLE_UPDATE', data: lastObsStylePayload }, only);
         if (wsGoal) obsWsSend({ type: 'GOAL_UPDATE', data: wsGoal }, only);
+        if (wsSummary) obsWsSend(wsSummary, only);
         state.donations.filter(d => !d.isRead && (!belowMin(d, state.settings.obsMinAmount) || isFeatured(d))).reverse()
             .forEach(d => obsWsSend({ type: 'NEW_DONATION', data: Object.assign(overlayPayload(d), belowMin(d, state.settings.obsMinAmount) ? { featOnly: true } : {}) }, only));
         if (obsFilterShared) obsWsSend(Object.assign({ type: 'SET_FILTER' }, obsFilterShared), only);
@@ -8847,14 +8882,13 @@ document.addEventListener('DOMContentLoaded', () => {
     function style29() {
         const st = state.settings;
         if (!els.modalSettings.classList.contains('hidden') && $('enter-seg').dataset.v) {
-            return { enterFx: $('enter-seg').dataset.v, readIcon: $('readicon-seg').dataset.v || 'check', step: $('cfg-obs-step').checked, stepDim: $('cfg-obs-step-dim').checked, card: cardFromForm(), gap: $('cfg-obs-gap-auto').checked ? null : Number($('cfg-obs-gap').value), cardWidth: cardWFromForm(), cardAlign: $('cardalign-seg').dataset.v || 'center' };
+            return { enterFx: $('enter-seg').dataset.v, readIcon: $('readicon-seg').dataset.v || 'check', card: cardFromForm(), gap: $('cfg-obs-gap-auto').checked ? null : Number($('cfg-obs-gap').value), cardWidth: cardWFromForm(), cardAlign: $('cardalign-seg').dataset.v || 'center' };
         }
-        return { enterFx: ENTER_TYPES.includes(st.obsEnter) ? st.obsEnter : 'pop', readIcon: st.readIcon === 'eye' ? 'eye' : 'check', step: !!st.obsStep, stepDim: st.obsStepDim !== false, card: cleanCard(st.obsCard), gap: cleanGap(st.obsGap), cardWidth: cleanCardW(st.obsCardWidth), cardAlign: ['left', 'right'].includes(st.obsCardAlign) ? st.obsCardAlign : 'center' };
+        return { enterFx: ENTER_TYPES.includes(st.obsEnter) ? st.obsEnter : 'pop', readIcon: st.readIcon === 'eye' ? 'eye' : 'check', card: cleanCard(st.obsCard), gap: cleanGap(st.obsGap), cardWidth: cleanCardW(st.obsCardWidth), cardAlign: ['left', 'right'].includes(st.obsCardAlign) ? st.obsCardAlign : 'center' };
     }
     function update29Form() {
         $('card-corner-opts').classList.toggle('hidden', !$('cfg-card-corner').checked);
         $('card-bg-opts').classList.toggle('hidden', !$('cfg-card-bg').checked);
-        $('row-obs-step-dim').classList.toggle('hidden', !$('cfg-obs-step').checked);
         $('lbl-card-corner-size').textContent = $('cfg-card-corner-size').value + ' px';
         $('lbl-card-corner-alpha').textContent = $('cfg-card-corner-alpha').value + '%';
         $('lbl-card-bg-alpha').textContent = $('cfg-card-bg-alpha').value + '%';
@@ -8885,7 +8919,6 @@ document.addEventListener('DOMContentLoaded', () => {
         segSet('cardalign-seg', st.obsCardAlign, ['left', 'center', 'right'], 'center');
         updateCardWForm();
         const gp = cleanGap(st.obsGap); $('cfg-obs-gap-auto').checked = gp === null; $('cfg-obs-gap').value = gp === null ? 14 : gp;
-        $('cfg-obs-step').checked = !!st.obsStep; $('cfg-obs-step-dim').checked = st.obsStepDim !== false;
         $('cfg-card-corner').checked = c.corner; $('cfg-card-corner-size').value = c.cornerSize; $('cfg-card-corner-alpha').value = c.cornerAlpha;
         $('cfg-card-bg').checked = c.bg; $('cfg-card-bg-alpha').value = c.bgAlpha; $('cfg-card-bg-dim').value = c.bgDim;
         setCardName($('card-corner-name'), c.cornerName, c.cornerVer); setCardName($('card-bg-name'), c.bgName, c.bgVer);
@@ -8897,7 +8930,6 @@ document.addEventListener('DOMContentLoaded', () => {
         st.obsGap = $('cfg-obs-gap-auto').checked ? null : cleanGap($('cfg-obs-gap').value);
         st.obsCardWidth = cardWFromForm(); st.obsCardAlign = $('cardalign-seg').dataset.v || 'center';
         applyObsSizeHints();
-        st.obsStep = $('cfg-obs-step').checked; st.obsStepDim = $('cfg-obs-step-dim').checked;
         st.obsCard = cardFromForm();
         applyReadIcon();
     }
@@ -8931,7 +8963,7 @@ document.addEventListener('DOMContentLoaded', () => {
         changed29();
         if (id === 'enter-seg') setTimeout(() => { const w = $('design-preview') && $('design-preview').contentWindow; try { w.postMessage({ type: 'PREVIEW_ENTER' }, '*'); } catch (err) {} }, 150);
     }));
-    ['cfg-obs-step', 'cfg-obs-step-dim', 'cfg-card-corner', 'cfg-card-bg', 'cfg-obs-gap-auto'].forEach(id => $(id).addEventListener('change', changed29));
+    ['cfg-card-corner', 'cfg-card-bg', 'cfg-obs-gap-auto'].forEach(id => $(id).addEventListener('change', changed29));
     // Botoneras simples: sombra difuminada (marcan cambios sin guardar) y las del editor de diseños (se ven al instante)
     $('cfg-obs-showbtn').addEventListener('change', () => { setSettingsDirty(true); sendObsStyle(); });
     // Cómo se destaca la que leés: se ve en la vista previa (la segunda tarjeta de ejemplo queda destacada un momento)

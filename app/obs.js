@@ -26,7 +26,12 @@
         // Vista OBS dentro de la app (iframe del panel): se comporta igual que la ventana Modo OBS
         const EMBED = !PREVIEW && /(^|[#&])embed=1(&|$)/.test(location.hash) && window.parent !== window;
         const PANEL_WIN = window.opener || (EMBED ? window.parent : null);
-        if (EMBED) document.documentElement.classList.add('obs-embed');
+        if (EMBED) {
+            document.documentElement.classList.add('obs-embed');
+            // En la app: cartel de "todavía no hay" en vez del de conexión
+            const sm = document.getElementById('status-msg');
+            if (sm) { const t = sm.querySelector('strong'), s2 = sm.querySelector('span'); if (t) t.textContent = 'Todavía no hay donaciones'; if (s2) s2.textContent = 'Cuando llegue una, aparece acá igual que en tu directo.'; }
+        }
         const fromPanel = (e) => e.__sdWs === true || (!!window.opener && e.source === window.opener) || ((PREVIEW || EMBED) && e.source === window.parent);
 
         // ---- Modo transparente real: esta página está dentro de OBS (fuente de navegador) y recibe todo por obs-websocket ----
@@ -557,6 +562,8 @@ ${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
                 const el = e.data.id ? container.querySelector('[data-alert-id="' + String(e.data.id).replace(/[^A-Za-z0-9_.-]/g, '') + '"]') : null;
                 mirrorFocusSet(el && !el.dataset.leaving ? el : null);
                 if (STEP && STEP_DIM) { if (el && !el.dataset.leaving) { stepAuto = false; stepFocus(el); } else { stepAuto = true; stepEnsure(); } }
+            } else if (e.data && (e.data.type === 'SUMMARY_SHOW' || e.data.type === 'SUMMARY_HIDE') && !PREVIEW && !FEAT_ZONE) {
+                showSummary(e.data.type === 'SUMMARY_SHOW' ? e.data.data : null);
             } else if (e.data && e.data.type === 'EMBED_SAVED' && EMBED) {
                 // Cuáles tenés guardadas (para pintar el marcador en tus botones)
                 const ids = new Set(Array.isArray(e.data.ids) ? e.data.ids : []);
@@ -872,7 +879,7 @@ ${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
             const en = ENTER_TYPES.includes(st.enterFx) ? st.enterFx : 'pop';
             if (en === 'pop' || st.lite) delete document.documentElement.dataset.enter; else document.documentElement.dataset.enter = en;
             document.documentElement.classList.toggle('read-eye', st.readIcon === 'eye');
-            setStep(EMBED ? true : !!st.step, EMBED ? false : st.stepDim !== false); // vista de la app: la rueda siempre elige de a una; el resaltado es el mismo del directo
+            setStep(EMBED || (!!window.opener && !WS_MODE && !PREVIEW), false); // vista de la app y ventana Modo OBS: la rueda elige de a una; el resaltado es el mismo del directo
             applyCard(st.card);
             // Ancho de las tarjetas: el del diseño, uno elegido o todo el ancho; y dónde va la columna
             const cw = st.cardWidth, rt = document.documentElement;
@@ -1078,6 +1085,34 @@ ${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
         }
 
         // ---- Leer de a una: la rueda salta de donación en donación y opaca las demás ----
+        // Resumen del directo en pantalla (pantalla de agradecimiento): todo con textContent, nada de HTML de afuera
+        function showSummary(s) {
+            let box = document.getElementById('sd-summary');
+            if (!s || typeof s !== 'object') { if (box) { box.classList.remove('on'); setTimeout(() => { if (!box.classList.contains('on')) box.remove(); }, 400); } return; }
+            if (!box) { box = document.createElement('div'); box.id = 'sd-summary'; document.body.appendChild(box); }
+            const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt != null) x.textContent = String(txt).slice(0, 80); return x; };
+            const en = window.SD_LANG === 'en';
+            const card = el('div', 'sm-card');
+            card.appendChild(el('div', 'sm-kicker', (en ? 'Stream summary · ' : 'Resumen del directo · ') + (s.date || '')));
+            card.appendChild(el('div', 'sm-title', en ? 'Thank you!' : '¡Gracias!'));
+            card.appendChild(el('div', 'sm-total', s.total || ''));
+            const n = Number(s.count) || 0;
+            card.appendChild(el('div', 'sm-count', n + (en ? (n === 1 ? ' donation' : ' donations') : (n === 1 ? ' donación' : ' donaciones'))));
+            if (Array.isArray(s.plats) && s.plats.length) {
+                const pl = el('div', 'sm-plats');
+                s.plats.slice(0, 4).forEach(p => { const c = el('span', 'sm-plat ' + String(p.k || '').replace(/[^a-z]/g, '')); c.appendChild(el('b', '', p.label)); c.appendChild(el('span', '', p.text)); pl.appendChild(c); });
+                card.appendChild(pl);
+            }
+            if (Array.isArray(s.top) && s.top.length) {
+                card.appendChild(el('div', 'sm-sub', en ? 'Top donors' : 'Top donadores'));
+                const ol = el('ol', 'sm-top');
+                s.top.slice(0, 5).forEach(t => { const li = el('li'); li.appendChild(el('span', 'sm-nick', t.nick)); li.appendChild(el('span', 'sm-amt', t.text)); ol.appendChild(li); });
+                card.appendChild(ol);
+            }
+            if (s.big && s.big.nick) card.appendChild(el('div', 'sm-big', (en ? 'Biggest donation: ' : 'Donación más grande: ') + s.big.nick + ' · ' + (s.big.text || '')));
+            box.replaceChildren(card);
+            requestAnimationFrame(() => box.classList.add('on'));
+        }
         let STEP = false, STEP_DIM = true;
         // En el orden en que se ven (con "más antiguas primero" o por monto, el orden en pantalla no es el del HTML)
         function stepCards() {
@@ -1156,6 +1191,33 @@ ${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
             STEP = on;
             if (!on) stepFocus(null);
             stepEnsure();
+        }
+        // Un paso para abajo (1) o para arriba (-1): rueda del mouse y flechas del teclado
+        function stepMove(dir) {
+            const list = stepCards(); if (!list.length) return;
+            const cur = list.findIndex(x => x.classList.contains('step-focus'));
+            stepAuto = false;
+            if (cur < 0) { if (dir > 0) stepFocus(list[0]); return; }
+            const ni = cur + dir;
+            if (ni < 0) { stepAuto = true; if (STEP_DIM) stepFocus(list[0]); else stepFocus(null); shareStep(); scrollArea.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+            if (ni < list.length) stepFocus(list[ni]);
+        }
+        if (EMBED) {
+            const curStep = () => { const f = container.querySelector('.obs-alert.step-focus'); return f && !f.dataset.leaving ? f : null; };
+            const embedKey = (k) => {
+                if (k === 'down') stepMove(1);
+                else if (k === 'up') stepMove(-1);
+                else if (k === 'open') { let f = curStep(); if (!f) { f = stepCards()[0]; if (f) { stepAuto = false; stepFocus(f); } } if (f && PANEL_WIN) PANEL_WIN.postMessage({ type: 'EMBED_ACT', act: 'focus', id: f.dataset.alertId }, '*'); }
+                else if (k === 'mark') { const f = curStep(); if (f) dismissAndMarkRead(f.dataset.alertId); }
+            };
+            window.addEventListener('message', (e) => { if (e.source === window.parent && e.data && e.data.type === 'EMBED_KEY') embedKey(e.data.key); });
+            // Con el foco dentro de la vista: flechas y Enter acá; el resto de las teclas, a la app
+            window.addEventListener('keydown', (e) => {
+                if (e.ctrlKey || e.metaKey || e.altKey) return;
+                const nav = { ArrowDown: 'down', ArrowUp: 'up', Enter: 'open' }[e.key];
+                if (nav) { if (nav === 'open' && e.target.closest && e.target.closest('button, a')) return; e.preventDefault(); if (PANEL_WIN) PANEL_WIN.postMessage({ type: 'EMBED_HOTKEY', key: e.key, code: e.code }, '*'); return; }
+                if (e.key === ' ' || e.key === 'Escape' || /^[a-zA-Z]$/.test(e.key)) { if (e.key === ' ') e.preventDefault(); if (PANEL_WIN) PANEL_WIN.postMessage({ type: 'EMBED_HOTKEY', key: e.key, code: e.code }, '*'); }
+            });
         }
         if (scrollArea && !PREVIEW) scrollArea.addEventListener('wheel', (e) => {
             if (!STEP || e.ctrlKey) return;

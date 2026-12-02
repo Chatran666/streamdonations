@@ -238,29 +238,6 @@
                     <span class="count-badge" id="badge-saved-count">0</span>
                 </button>
 
-                <!-- Vista: unificada (todo junto) o dividida (una columna por plataforma) -->
-                <div class="layout-toggle hidden">
-                    <button class="btn-layout active" id="btn-layout-unified" title="Vista unificada: todas las donaciones juntas, en orden de llegada">
-                        <i class="fa-solid fa-list-ul"></i> <span class="layout-label">Unificada</span>
-                    </button>
-                    <button class="btn-layout" id="btn-layout-split" title="Vista dividida: elegí qué plataformas ver en columnas">
-                        <i class="fa-solid fa-columns"></i> <span class="layout-label">Dividida</span>
-                    </button>
-                    <button class="btn-layout" id="btn-layout-obs" title="Vista OBS: la lista tal cual la ve tu público. Lo que hagas acá (filtrar, rueda, tilde) se ve igual en el directo">
-                        <i class="fa-solid fa-video"></i> <span class="layout-label">Vista OBS</span>
-                    </button>
-                </div>
-
-                <!-- Pausar sincronización: OBS queda congelado mientras buscás o borrás (no en Vista OBS) -->
-                <button type="button" class="btn btn-sm btn-outline sync-pause-btn" id="btn-sync-pause" aria-pressed="false" title="OBS deja de seguir lo que hacés en la app, para buscar o borrar tranquilo. Las donaciones nuevas siguen entrando.">
-                    <i class="fa-solid fa-pause"></i> <span>Pausar sincronización</span>
-                </button>
-
-                <!-- Leer siguiente (atajo: barra espaciadora) -->
-                <button class="btn btn-sm btn-outline hidden" id="btn-read-next" title="Leer la siguiente donación pendiente">
-                    <i class="fa-solid fa-forward-step"></i> Leer siguiente <kbd class="hotkey-hint">Espacio</kbd>
-                </button>
-
                 <!-- Mark All Read Button -->
                 <button class="btn btn-sm btn-outline" id="btn-mark-all-read">
                     <i class="fa-solid fa-check-double"></i> Marcar todo como leído
@@ -617,6 +594,8 @@
             </div>
             <div class="modal-footer">
                 <button class="btn btn-outline" id="btn-session-copy"><i class="fa-solid fa-copy"></i> Copiar resumen</button>
+                <button class="btn btn-outline" id="btn-session-image"><i class="fa-solid fa-image"></i> Guardar imagen</button>
+                <button class="btn btn-outline" id="btn-session-obs" aria-pressed="false" title="Muestra este resumen en OBS como pantalla de agradecimiento"><i class="fa-solid fa-tv"></i> <span>Mostrar en OBS</span></button>
                 <button class="btn btn-primary" id="btn-session-new"><i class="fa-solid fa-play"></i> Empezar nuevo directo</button>
             </div>
         </div>
@@ -762,11 +741,11 @@
 
                         <p class="pane-desc">Elegí desde qué monto se muestra y se lee cada donación. Dejá en 0 para que no haya mínimo. Los montos son en pesos.</p>
 
-                        <div class="min-card">
+                        <div class="min-card hidden">
                             <div class="min-card-icon"><i class="fa-solid fa-table-columns"></i></div>
                             <div class="min-card-body">
                                 <label for="cfg-min-display-amount"><strong>Mostrar en el panel desde</strong></label>
-                                <small>Las donaciones menores no aparecen en las columnas del panel ni en "Leer siguiente". No se borran: siguen en la Base de datos y cuentan para el resumen y la meta.</small>
+                                <small>Las donaciones menores no aparecen en la lista ni se leen con Espacio. No se borran: siguen en la Base de datos y cuentan para el resumen y la meta.</small>
                             </div>
                             <div class="min-card-input"><span>$</span><input type="number" id="cfg-min-display-amount" min="0" step="50" placeholder="0"></div>
                         </div>
@@ -774,8 +753,8 @@
                         <div class="min-card">
                             <div class="min-card-icon"><i class="fa-solid fa-desktop"></i></div>
                             <div class="min-card-body">
-                                <label for="cfg-min-obs-amount"><strong>Mostrar en OBS desde</strong></label>
-                                <small>Las donaciones menores no aparecen en la ventana "Modo OBS" (lo que ve tu audiencia), aunque las veas en el panel.</small>
+                                <label for="cfg-min-obs-amount"><strong>Mostrar desde</strong></label>
+                                <small>Las donaciones menores no aparecen en la lista ni en el directo. No se borran: siguen en la Base de datos y cuentan para el resumen y la meta.</small>
                             </div>
                             <div class="min-card-input"><span>$</span><input type="number" id="cfg-min-obs-amount" min="0" step="50" placeholder="0"></div>
                         </div>
@@ -1118,9 +1097,11 @@
                         </label>
                         <div class="shortcuts-table">
                             <div class="sc-head"><span>Qué hace</span><span><i class="fa-solid fa-window-maximize"></i> Con la app al frente</span><span class="tauri-only"><i class="fa-solid fa-gamepad"></i> Desde cualquier lado</span></div>
+                            <div class="sc-row"><span>Destacar la de abajo / la de arriba (también en el directo)</span><span><kbd>↓</kbd> <kbd>↑</kbd></span><span class="tauri-only">—</span></div>
+                            <div class="sc-row"><span>Abrir en grande la destacada</span><span><kbd>Enter</kbd></span><span class="tauri-only">—</span></div>
                             <div class="sc-row"><span>Leer la siguiente pendiente</span><span><kbd>Espacio</kbd></span><span class="tauri-only"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></span></div>
                             <div class="sc-row"><span>Repetir la última</span><span><kbd>R</kbd></span><span class="tauri-only"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd></span></div>
-                            <div class="sc-row"><span>Marcar como leída (o restaurar)</span><span><kbd>M</kbd></span><span class="tauri-only"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd></span></div>
+                            <div class="sc-row"><span>Marcar como leída la abierta o la destacada</span><span><kbd>M</kbd></span><span class="tauri-only"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd></span></div>
                             <div class="sc-row"><span>Callar la voz ahora</span><span><kbd>S</kbd></span><span class="tauri-only"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd></span></div>
                             <div class="sc-row"><span>Limpiar la pantalla de OBS y callar la voz</span><span><kbd>X</kbd></span><span class="tauri-only"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd></span></div>
                             <div class="sc-row"><span>Prender / apagar la voz</span><span><kbd>V</kbd></span><span class="tauri-only"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd></span></div>
@@ -1432,14 +1413,6 @@
                                 <div class="hl-line"><span>Agrandar la que leés</span><div class="seg" id="hl-grow-seg" data-v="0"><button type="button" data-v="0">Nada</button><button type="button" data-v="8">Poco</button><button type="button" data-v="14">Medio</button><button type="button" data-v="20">Mucho</button></div></div>
                             </div>
                         </div>
-                        <label class="setting-row toggle-row adv">
-                            <div><strong>Leer de a una con la rueda del mouse</strong><small>Para usar la Vista OBS o la ventana "Modo OBS" con el mouse. Si leés desde la app no hace falta: la que abrís ya se destaca sola en OBS. Con la rueda, cada paso de la rueda salta justo a la donación siguiente o anterior, sin quedar a mitad de una tarjeta. Subí del todo para volver a ver la lista normal.</small></div>
-                            <span class="toggle-switch"><input type="checkbox" id="cfg-obs-step"><span class="toggle-slider"></span></span>
-                        </label>
-                        <label class="setting-row toggle-row adv" id="row-obs-step-dim">
-                            <div><strong>Opacar las demás al 50 %</strong><small>Para la rueda del mouse en la ventana "Modo OBS". Siempre queda una donación al 100 % y el resto se atenúa: sin tocar nada se destaca la primera, y al marcarla leída pasa a la siguiente. Con la rueda elegís otra. Tu audiencia también lo ve.</small></div>
-                            <span class="toggle-switch"><input type="checkbox" id="cfg-obs-step-dim"><span class="toggle-slider"></span></span>
-                        </label>
 
                         <div class="pane-subtitle adv"><i class="fa-solid fa-images"></i> Imágenes en las tarjetas de OBS</div>
                         <div class="card-img-box adv">
