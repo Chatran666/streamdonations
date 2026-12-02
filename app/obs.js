@@ -297,6 +297,12 @@
 
             if (sty.card) alertEl.classList.add('sfx-host');
             alertEl.innerHTML = ringHTML(sty.card) + '<span class="feat-smoke" aria-hidden="true"></span>' + '<div class="obs-cb" aria-hidden="true"></div><div class="obs-cc" aria-hidden="true"></div>' + `
+${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
+                            <button type="button" class="emb-btn" data-emb="save" data-eid="${alertId}" title="Guardar"><i class="fa-regular fa-bookmark"></i></button>
+                            <button type="button" class="emb-btn" data-emb="user" data-eid="${alertId}" title="Opciones de este usuario (bloquear, rango…)"><i class="fa-solid fa-user-gear"></i></button>
+                            <button type="button" class="emb-btn" data-emb="focus" data-eid="${alertId}" title="Abrir en grande"><i class="fa-solid fa-expand"></i></button>
+                        </span>` : ''}
+
                 <div class="obs-header">
                     <div class="obs-donor">
                         <div class="obs-avatar">${avatarHTML}</div>
@@ -310,11 +316,7 @@
                     <div class="obs-header-right">
                         <span class="obs-tag ${d.platform || 'ceneka'}" data-el="platform">${({ youtube: '<i class="fa-brands fa-youtube"></i>', twitch: '<i class="fa-brands fa-twitch"></i>', kick: '<i class="fa-solid fa-bolt"></i>' })[d.platform] || '<i class="fa-solid fa-mug-hot"></i>'}${platformLabel}</span>
                         <div class="obs-amount${amtColor ? ' has-amt-color' : ''}${sty.amount ? ' tfx tfx-' + sty.amount.fx : ''}" data-el="amount" style="${amtColor ? '--amt-color:' + amtColor + ';' : ''}${sty.amount ? vars(sty.amount) : ''}"><span class="amt-full">${formattedAmt}</span><span class="amt-split"><b>${numPart}</b><small>${escapeHTML(curLabel)}</small></span></div>
-                        ${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
-                            <button type="button" class="emb-btn" data-emb="save" data-eid="${alertId}" title="Guardar"><i class="fa-regular fa-bookmark"></i></button>
-                            <button type="button" class="emb-btn" data-emb="user" data-eid="${alertId}" title="Opciones de este usuario (bloquear, rango…)"><i class="fa-solid fa-user-gear"></i></button>
-                            <button type="button" class="emb-btn" data-emb="focus" data-eid="${alertId}" title="Abrir en grande"><i class="fa-solid fa-expand"></i></button>
-                        </span>` : ''}
+
                         <button class="obs-btn-dismiss" data-dismiss="${alertId}" title="Marcar leída">
                             <i class="fa-solid fa-check ico-check"></i>${EYE_SVG}
                         </button>
@@ -1109,9 +1111,14 @@
         let stepAuto = true, progScrollUntil = 0;
         // Vista de la app: si movés la barra, se destaca la tarjeta que queda arriba (igual que con la rueda)
         if (EMBED && scrollArea) {
-            let barT = null;
+            let barT = null, barHold = false, barUntil = 0;
+            // Solo cuenta si VOS moviste la barra (arrastrar o teclas), no cuando la lista se acomoda sola al llegar una nueva
+            scrollArea.addEventListener('pointerdown', () => { barHold = true; });
+            window.addEventListener('pointerup', () => { if (barHold) { barHold = false; barUntil = Date.now() + 400; } });
+            window.addEventListener('keydown', (e) => { if (['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) barUntil = Date.now() + 800; });
             scrollArea.addEventListener('scroll', () => {
                 if (!STEP || Date.now() < progScrollUntil) return;
+                if (!barHold && Date.now() > barUntil) return;
                 clearTimeout(barT);
                 barT = setTimeout(() => {
                     const list = stepCards(); if (!list.length) return;
