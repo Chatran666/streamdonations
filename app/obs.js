@@ -870,7 +870,7 @@
             const en = ENTER_TYPES.includes(st.enterFx) ? st.enterFx : 'pop';
             if (en === 'pop' || st.lite) delete document.documentElement.dataset.enter; else document.documentElement.dataset.enter = en;
             document.documentElement.classList.toggle('read-eye', st.readIcon === 'eye');
-            setStep(!!st.step, st.stepDim !== false);
+            setStep(EMBED ? true : !!st.step, EMBED ? false : st.stepDim !== false); // vista de la app: la rueda siempre elige de a una; el resaltado es el mismo del directo
             applyCard(st.card);
             // Ancho de las tarjetas: el del diseño, uno elegido o todo el ancho; y dónde va la columna
             const cw = st.cardWidth, rt = document.documentElement;
@@ -1071,7 +1071,7 @@
             el.classList.add('mf-focus');
             if (scrollArea) {
                 const top = el.offsetTop - container.offsetTop - 8;
-                if (top < scrollArea.scrollTop || top + el.offsetHeight > scrollArea.scrollTop + scrollArea.clientHeight) scrollArea.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+                if (top < scrollArea.scrollTop || top + el.offsetHeight > scrollArea.scrollTop + scrollArea.clientHeight) { try { progScrollUntil = Date.now() + 900; } catch (e) {} scrollArea.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); }
             }
         }
 
@@ -1088,7 +1088,7 @@
             document.documentElement.classList.toggle('step-on', !!el && STEP_DIM);
             if (!el) return;
             el.classList.add('step-focus');
-            if (scrollArea && !noScroll) scrollArea.scrollTo({ top: Math.max(0, el.offsetTop - container.offsetTop - 8), behavior: 'smooth' });
+            if (scrollArea && !noScroll) { progScrollUntil = Date.now() + 700; scrollArea.scrollTo({ top: Math.max(0, el.offsetTop - container.offsetTop - 8), behavior: 'smooth' }); }
             shareStep();
         }
         // Ventana "Modo OBS": la que elegís con la rueda se destaca igual en el directo (lo que ves vos es lo que ve tu público)
@@ -1106,7 +1106,29 @@
         }
         // Con "Opacar las demás" prendido siempre hay una destacada: si no elegiste ninguna, la primera (sin mover la pantalla)
         // Mientras no uses la rueda, la destacada es siempre la primera de la lista (también cuando llegan nuevas)
-        let stepAuto = true;
+        let stepAuto = true, progScrollUntil = 0;
+        // Vista de la app: si movés la barra, se destaca la tarjeta que queda arriba (igual que con la rueda)
+        if (EMBED && scrollArea) {
+            let barT = null;
+            scrollArea.addEventListener('scroll', () => {
+                if (!STEP || Date.now() < progScrollUntil) return;
+                clearTimeout(barT);
+                barT = setTimeout(() => {
+                    const list = stepCards(); if (!list.length) return;
+                    if (scrollArea.scrollTop < 10) { stepAuto = true; if (STEP_DIM) stepFocus(list[0], true); else stepFocus(null); shareStep(); return; }
+                    const top = scrollArea.getBoundingClientRect().top;
+                    const el = list.find(x => x.getBoundingClientRect().bottom > top + 24) || list[list.length - 1];
+                    stepAuto = false; stepFocus(el, true);
+                }, 140);
+            }, { passive: true });
+            // Click en la tarjeta: se destaca y se abre en grande
+            container.addEventListener('click', (e) => {
+                if (e.target.closest('button, a, [data-emb], [data-dismiss]')) return;
+                const el = e.target.closest('.obs-alert'); if (!el || el.dataset.leaving) return;
+                stepAuto = false; stepFocus(el, true);
+                if (PANEL_WIN) PANEL_WIN.postMessage({ type: 'EMBED_ACT', act: 'focus', id: el.dataset.alertId }, '*');
+            });
+        }
         function stepEnsure() {
             if (!STEP || !STEP_DIM) return;
             const list = stepCards();

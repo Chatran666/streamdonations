@@ -242,6 +242,7 @@
         /* Vista OBS dentro de la app: botones solo para vos, aparecen al pasar el mouse */
         .emb-tools { display: inline-flex; gap: 4px; opacity: 0; transition: opacity .15s; }
         .obs-alert:hover .emb-tools, .emb-tools:focus-within { opacity: 1; }
+        :root.obs-embed .obs-alert { cursor: pointer; }
         .emb-btn { width: calc(28px * var(--obs-scale, 1)); height: calc(28px * var(--obs-scale, 1)); border-radius: 8px; border: 1px solid rgba(255,255,255,.25);
             background: rgba(0,0,0,.45); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: calc(.75rem * var(--obs-scale, 1)); padding: 0; }
         .emb-btn:hover { background: rgba(0,0,0,.7); border-color: rgba(255,255,255,.5); }

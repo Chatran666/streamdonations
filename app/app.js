@@ -2664,6 +2664,8 @@ document.addEventListener('DOMContentLoaded', () => {
         mirrorFocus(item.isRead && item.id !== heldReadId ? null : item.id);
 
         state.activeFocusId = id;
+        // Desde tu lista personal (buscar, leídas, guardadas): botón para mostrarla en el directo
+        { const sb = $('btn-focus-show'); if (sb) sb.classList.toggle("hidden", !personalView()); }
 
         els.focusNick.textContent = panelNick(item.nick);
         { const old = document.getElementById('focus-rank'); if (old) old.remove();
@@ -2823,6 +2825,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (t && e.key === 'Enter') { e.preventDefault(); openUserMenu(t.dataset.id, t); }
     });
 
+    // "Mostrar en el directo": la vuelve a poner en pantalla (si ya estaba leída) y la destaca para tu público
+    { const sb = $('btn-focus-show'); if (sb) sb.addEventListener('click', () => {
+        const id = state.activeFocusId; const item = state.donations.find(d => d.id === id); if (!item) return;
+        window.closeFocusModal();
+        if (item.isRead) window.toggleReadState(id); // vuelve a pendientes y entra a OBS
+        if (state.filter.platform !== 'all' && platformKey(item.platform) !== state.filter.platform) { state.filter.platform = 'all'; const sp = $('select-platform'); if (sp) sp.value = 'all'; }
+        if ((state.filter.minAmount || 0) > 0) { state.filter.minAmount = 0; const mi = $('input-min-amount'); if (mi) mi.value = ''; }
+        leavePersonalView();
+        setTimeout(() => { mirrorToObs(); state.activeFocusId = id; mirrorFocus(id); }, 700);
+        showToast(`Mostrando a ${escapeHTML(item.nick)} en el directo`, 'success');
+    }); }
+
     els.btnFocusSpeak.addEventListener('click', () => {
         if (state.activeFocusId) {
             window.speakCardMessage(state.activeFocusId);
@@ -2935,6 +2949,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // La que destacaste con la rueda en la ventana "Modo OBS": también en el directo
             const id = typeof event.data.id === 'string' ? event.data.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : null;
             obsWsSend({ type: 'FOCUS_ALERT', id: id || null });
+            if (event.source === embedWin()) overlayPost({ type: 'FOCUS_ALERT', id: id || null }); // la vista muestra el mismo resaltado que el directo
         } else if (event.data && event.data.type === 'OBS_FILTER') {
             shareObsFilter(event.data, 'window');
         } else if (event.data && event.data.type === 'MARK_READ') {
