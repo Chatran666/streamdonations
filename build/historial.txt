@@ -1,3 +1,9 @@
+Novedades de la 3.1.1:
+- Al mover la barra o la rueda, se destaca la tarjeta de arriba, igual en el directo.
+- Click en una tarjeta: se abre en grande y se destaca en el directo.
+- Desde la búsqueda, Leídas o Guardados: botón "Mostrar en el directo" para poner en pantalla lo que encontraste.
+- Corrección de errores y mejoras.
+
 Novedades de la 3.1:
 - Una sola vista: lo que ves en la app es exactamente lo que ve tu público en OBS. Filtrar, ordenar, abrir una tarjeta en grande o tildarla se ve igual en el directo.
 - Al pasar el mouse por una tarjeta aparecen tus botones (Guardar, opciones del usuario y Abrir en grande). El público no los ve.
