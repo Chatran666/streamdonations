@@ -200,11 +200,14 @@
             if (!FILTER_OPTS.some(o => o.key === key)) return;
             const ks = Array.isArray(keys) ? keys.filter(k => ['ceneka', 'youtube', 'twitch', 'kick'].includes(k)) : [];
             pickSet = ks.length ? ks : null;
+            const prevSort = String(sortOld) + amtSort + obsFilter;
             obsFilter = key; sortOld = old === true; filterLock = lock === true && key !== 'all';
             amtSort = sort === 'highest' || sort === 'lowest' ? sort : '';
             minVal = Math.max(0, parseFloat(min) || 0);
             try { localStorage.setItem('obs_filter_platform', key); localStorage.setItem('obs_sort_old', sortOld ? '1' : '0'); } catch (e) {}
             applyFilter();
+            // Cambiaste el orden o el filtro: la destacada pasa a ser la primera del nuevo orden
+            if (EMBED && STEP && prevSort !== String(sortOld) + amtSort + obsFilter) { const l = stepCards(); if (l.length) { stepAuto = false; stepFocus(l[0], true); } }
         }
 
         let currentActive = 'all';
@@ -226,6 +229,7 @@
             alerts.forEach(a => a.classList.toggle('filtered-out', (active !== 'all' && (a.dataset.platform || 'ceneka') !== active) || (minVal > 0 && a.dataset.val !== undefined && a.dataset.val !== '' && Number(a.dataset.val) < minVal)));
             currentActive = active;
             container.style.flexDirection = sortOld && !amtSort ? 'column-reverse' : 'column';
+            applyPin();
             // Orden por monto: cada tarjeta toma su lugar (las de monto desconocido, al final)
             if (amtSort) {
                 const v = a => a.dataset.val === undefined || a.dataset.val === '' ? null : Number(a.dataset.val);
@@ -1074,11 +1078,19 @@
             if (p > 2) container.style.paddingLeft = container.style.paddingRight = p + 'px';
         }
         window.addEventListener('resize', () => { if (HL_GROW) hlRoom(); });
+        // La destacada queda fija arriba de todo (en cualquier orden); el resto sigue en su orden debajo
+        function applyPin() {
+            container.style.setProperty('--pin-order', sortOld && !amtSort ? '999999' : '-999999');
+            const f = container.querySelector('.obs-alert.mf-focus:not([data-leaving])') || (STEP ? container.querySelector('.obs-alert.step-focus:not([data-leaving])') : null);
+            container.querySelectorAll('.obs-alert.pin-top').forEach(x => { if (x !== f) x.classList.remove('pin-top'); });
+            if (f) f.classList.add('pin-top');
+        }
         function mirrorFocusSet(el) {
             container.querySelectorAll('.obs-alert.mf-focus').forEach(x => { if (x !== el) x.classList.remove('mf-focus'); });
             document.documentElement.classList.toggle('mf-on', !!el);
+            if (el) el.classList.add('mf-focus');
+            applyPin();
             if (!el) return;
-            el.classList.add('mf-focus');
             if (scrollArea) {
                 const top = el.offsetTop - container.offsetTop - 8;
                 if (top < scrollArea.scrollTop || top + el.offsetHeight > scrollArea.scrollTop + scrollArea.clientHeight) { try { progScrollUntil = Date.now() + 900; } catch (e) {} scrollArea.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); }
@@ -1124,8 +1136,9 @@
         function stepFocus(el, noScroll) {
             container.querySelectorAll('.obs-alert.step-focus').forEach(x => x.classList.remove('step-focus'));
             document.documentElement.classList.toggle('step-on', !!el && STEP_DIM);
-            if (!el) return;
+            if (!el) { applyPin(); return; }
             el.classList.add('step-focus');
+            applyPin();
             if (scrollArea && !noScroll) { progScrollUntil = Date.now() + 700; scrollArea.scrollTo({ top: Math.max(0, el.offsetTop - container.offsetTop - 8), behavior: 'smooth' }); }
             shareStep();
         }
@@ -1145,6 +1158,7 @@
         // Con "Opacar las demás" prendido siempre hay una destacada: si no elegiste ninguna, la primera (sin mover la pantalla)
         // Mientras no uses la rueda, la destacada es siempre la primera de la lista (también cuando llegan nuevas)
         let stepAuto = true, progScrollUntil = 0;
+        const PIN_TOP = true; // la destacada va fija arriba: la barra de desplazamiento queda solo para mirar
         // Vista de la app: si movés la barra, se destaca la tarjeta que queda arriba (igual que con la rueda)
         if (EMBED && scrollArea) {
             let barT = null, barHold = false, barUntil = 0;
@@ -1153,7 +1167,7 @@
             window.addEventListener('pointerup', () => { if (barHold) { barHold = false; barUntil = Date.now() + 400; } });
             window.addEventListener('keydown', (e) => { if (['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) barUntil = Date.now() + 800; });
             scrollArea.addEventListener('scroll', () => {
-                if (!STEP || Date.now() < progScrollUntil) return;
+                if (PIN_TOP || !STEP || Date.now() < progScrollUntil) return;
                 if (!barHold && Date.now() > barUntil) return;
                 clearTimeout(barT);
                 barT = setTimeout(() => {
@@ -1186,8 +1200,8 @@
         new MutationObserver(() => { if (STEP && (STEP_DIM || EMBED)) setTimeout(stepEnsure, 0); }).observe(container, { childList: true });
         function stepAfterLeave(el) {
             if (EMBED) {
-                const vis = stepCards(el), i = vis.indexOf(el), rest = vis.filter(x => x !== el);
-                const next = i >= 0 ? (vis[i + 1] || vis[i - 1] || null) : (rest[0] || null);
+                const rest = stepCards().filter(x => x !== el);
+                const next = rest[0] || null; // la que está justo debajo de la destacada
                 el.classList.remove('step-focus');
                 setTimeout(() => { if (next && !next.dataset.leaving) stepFocus(next, true); stepEnsure(); }, 0);
                 return;
