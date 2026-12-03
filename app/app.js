@@ -199,7 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
             obsAck: 'off', // Toque al marcarla leída: color del diseño, de la plataforma, blanco o nada (de entrada, nada)
             obsWinBtn: false,
             readMode: false, // modo lectura (experto): una destacada a la vez
-            obsCursor: false, // mostrar tu mouse en el directo (experto) // botón "Modo OBS" (ventana aparte) en la barra; la "Vista OBS" lo reemplaza
+            obsCursor: true, // mostrar tu mouse en el directo (viene prendido; se apaga en modo experto) // botón "Modo OBS" (ventana aparte) en la barra; la "Vista OBS" lo reemplaza
             obsShowBtn: false, // mostrar el tilde u ojito en la fuente de OBS por link (lo ve el público)
             obsEnter: 'pop', // Cómo aparece en OBS
             readIcon: 'check', // Ícono de "leído": tilde u ojo
@@ -340,6 +340,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (state.settings.obsDesign === 'compacto') state.settings.obsDesign = 'tarjeta';
     // 1.0.2: sin cartelitos por cada donación nueva (ya aparece en la lista)
     if (!state.settings.v102) { state.settings.donationToasts = false; state.settings.v102 = true; }
+    // 1.0.4: el mouse en el directo viene prendido
+    if (!state.settings.v104) { state.settings.obsCursor = true; state.settings.v104 = true; }
     // 1.0.1: con una sola vista, el mínimo "del panel" y el "de OBS" son lo mismo: queda solo el de OBS
     if ((state.settings.minDisplayAmount || 0) > 0) {
         if (!(state.settings.obsMinAmount > 0)) state.settings.obsMinAmount = state.settings.minDisplayAmount;
