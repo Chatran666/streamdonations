@@ -1,3 +1,9 @@
+Novedades de la 1.0.2:
+- Fila de lectura: las más viejas arriba, siempre hay una destacada y al marcarla leída pasa sola a la siguiente.
+- Barra arriba con la destacada y tus botones (marcar leída, guardar, usuario, ver en grande).
+- Avisos más chicos y arriba, sin carteles por cada donación.
+- Corrección de errores y mejoras.
+
 Novedades de la 1.0.1:
 - Atajos con flechas y Enter: ↓ ↑ destacan la donación de abajo o de arriba (también en el directo) y Enter la abre en grande.
 - Resumen del directo: "Mostrar en OBS" como pantalla de agradecimiento y "Guardar imagen" para compartir.
