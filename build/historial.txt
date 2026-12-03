@@ -1,3 +1,9 @@
+Novedades de la 1.0.1:
+- Atajos con flechas y Enter: ↓ ↑ destacan la donación de abajo o de arriba (también en el directo) y Enter la abre en grande.
+- Resumen del directo: "Mostrar en OBS" como pantalla de agradecimiento y "Guardar imagen" para compartir.
+- Opciones más simples: un solo monto mínimo.
+- Corrección de errores y mejoras.
+
 StreamDonations 1.0
 - Donaciones y mensajes de Ceneka, YouTube, Twitch y Kick en un solo lugar.
 - Una sola vista: lo que ves en la app es exactamente lo que ve tu público en OBS.
