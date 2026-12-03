@@ -239,6 +239,11 @@
             transition: all 0.2s ease;
         }
 
+        /* Tu mouse en el directo */
+        #sd-cursor { position: fixed; left: 0; top: 0; z-index: 950; pointer-events: none; opacity: 0; transition: opacity .2s, transform .06s linear; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+        #sd-cursor.on { opacity: 1; }
+        #sd-cursor.click::after { content: ''; position: absolute; left: -10px; top: -10px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; animation: sd-click .45s ease-out forwards; }
+        @keyframes sd-click { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
         /* Resumen del directo en pantalla */
         #sd-summary { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 24px; pointer-events: none; opacity: 0; transition: opacity .4s ease; }
         #sd-summary.on { opacity: 1; }

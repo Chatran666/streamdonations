@@ -568,6 +568,8 @@
                     mirrorFocusSet(el && !el.dataset.leaving ? el : null);
                     if (STEP && STEP_DIM) { if (el && !el.dataset.leaving) { stepAuto = false; stepFocus(el); } else { stepAuto = true; stepEnsure(); } }
                 }
+            } else if (e.data && e.data.type === 'CURSOR' && !PREVIEW && !FEAT_ZONE && !EMBED) {
+                showCursor(e.data);
             } else if (e.data && e.data.type === 'SCROLL_TO' && !PREVIEW && !FEAT_ZONE && !EMBED && scrollArea) {
                 // La lista del directo se desplaza igual que la tuya
                 const el = e.data.id ? container.querySelector('[data-alert-id="' + String(e.data.id).replace(/[^A-Za-z0-9_.-]/g, '') + '"]') : null;
@@ -1166,6 +1168,37 @@
         // Mientras no uses la rueda, la destacada es siempre la primera de la lista (también cuando llegan nuevas)
         let stepAuto = true, progScrollUntil = 0;
         const PIN_TOP = false;
+        // Tu mouse: la vista de la app manda dónde está (sobre qué tarjeta y en qué parte de ella)
+        if (EMBED && scrollArea) {
+            let lastT = 0, hid = true;
+            const send = (m) => { if (PANEL_WIN) PANEL_WIN.postMessage(Object.assign({ type: 'EMBED_CURSOR' }, m), '*'); };
+            const at = (e, down) => {
+                const card = e.target.closest && e.target.closest('.obs-alert');
+                if (!card || card.dataset.leaving) { if (!hid) { hid = true; send({ hide: true }); } return; }
+                const now = Date.now(); if (!down && now - lastT < 40) return; lastT = now;
+                const r = card.getBoundingClientRect();
+                hid = false; send({ id: card.dataset.alertId, fx: (e.clientX - r.left) / Math.max(1, r.width), fy: (e.clientY - r.top) / Math.max(1, r.height), down: !!down });
+            };
+            document.addEventListener('mousemove', (e) => at(e), { passive: true });
+            document.addEventListener('mousedown', (e) => at(e, true), { passive: true });
+            document.addEventListener('mouseleave', () => { hid = true; send({ hide: true }); });
+        }
+        // En el directo: la flechita
+        let cursorEl = null, cursorHideT = null;
+        function showCursor(m) {
+            if (!cursorEl) {
+                cursorEl = document.createElement('div'); cursorEl.id = 'sd-cursor'; cursorEl.setAttribute('aria-hidden', 'true');
+                cursorEl.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 2l15 9-6.5 1.5L16 20l-3 1.5-3.5-7.5L4 18z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+                document.body.appendChild(cursorEl);
+            }
+            const el = m && !m.hide && m.id ? container.querySelector('[data-alert-id="' + String(m.id).replace(/[^A-Za-z0-9_.-]/g, '') + '"]') : null;
+            if (!el || el.classList.contains('filtered-out')) { cursorEl.classList.remove('on'); return; }
+            const r = el.getBoundingClientRect();
+            cursorEl.style.transform = 'translate(' + (r.left + (Number(m.fx) || 0) * r.width) + 'px,' + (r.top + (Number(m.fy) || 0) * r.height) + 'px)';
+            cursorEl.classList.add('on');
+            if (m.down) { cursorEl.classList.remove('click'); void cursorEl.offsetWidth; cursorEl.classList.add('click'); }
+            clearTimeout(cursorHideT); cursorHideT = setTimeout(() => cursorEl.classList.remove('on'), 4000); // quieto un rato: se esconde
+        }
         // Sin modo lectura: donde te desplazás en la lista de la app (rueda o barra) es donde se ve en el directo
         if (EMBED && scrollArea) {
             let st = null, last = '';

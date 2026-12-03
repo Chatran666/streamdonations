@@ -198,7 +198,8 @@ document.addEventListener('DOMContentLoaded', () => {
             obsExit: 'fade', // Cómo se va de OBS al marcarla leída
             obsAck: 'off', // Toque al marcarla leída: color del diseño, de la plataforma, blanco o nada (de entrada, nada)
             obsWinBtn: false,
-            readMode: false, // modo lectura (experto): una destacada a la vez // botón "Modo OBS" (ventana aparte) en la barra; la "Vista OBS" lo reemplaza
+            readMode: false, // modo lectura (experto): una destacada a la vez
+            obsCursor: false, // mostrar tu mouse en el directo (experto) // botón "Modo OBS" (ventana aparte) en la barra; la "Vista OBS" lo reemplaza
             obsShowBtn: false, // mostrar el tilde u ojito en la fuente de OBS por link (lo ve el público)
             obsEnter: 'pop', // Cómo aparece en OBS
             readIcon: 'check', // Ícono de "leído": tilde u ojo
@@ -2970,6 +2971,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (state.obsFocusId) { const src = event.source; setTimeout(() => { try { src.postMessage({ type: 'FOCUS_ALERT', id: state.obsFocusId }, '*'); } catch (e) {} }, 600); }
             console.log("📺 Ventana de Modo OBS conectada y sincronizada.");
             syncUnreadToOverlay();
+        } else if (event.data && event.data.type === 'EMBED_CURSOR' && event.source === embedWin()) {
+            // Tu mouse sobre la lista: el público ve una flechita en el mismo lugar (si lo prendiste)
+            if (state.settings.obsCursor !== true) return;
+            const n = v => Math.max(0, Math.min(1, Number(v) || 0));
+            const m = event.data.hide ? { type: 'CURSOR', hide: true } : { type: 'CURSOR', id: String(event.data.id || '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80), fx: n(event.data.fx), fy: n(event.data.fy), down: !!event.data.down };
+            obsWsSend(m);
+            if (state.overlayWindow && !state.overlayWindow.closed) try { state.overlayWindow.postMessage(m, '*'); } catch (e) {}
         } else if (event.data && event.data.type === 'EMBED_SCROLL' && event.source === embedWin()) {
             // Donde te desplazás en la lista es donde se ve en el directo
             const m = { type: 'SCROLL_TO', id: typeof event.data.id === 'string' ? event.data.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : '', frac: Math.max(0, Math.min(1, Number(event.data.frac) || 0)), top: !!event.data.top };
@@ -5420,6 +5428,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('cfg-obs-showbtn').checked = st.obsShowBtn === true;
         $('cfg-obs-winbtn').checked = st.obsWinBtn === true;
         $('cfg-read-mode').checked = st.readMode === true;
+        $('cfg-obs-cursor').checked = st.obsCursor === true;
         $('cfg-hl-dim').checked = st.obsHlDim !== false;
         segSet('hl-blur-seg', String([0, 1, 2, 3].includes(st.obsHlBlur) ? st.obsHlBlur : 0), ['0', '1', '2', '3'], '0');
         segSet('hl-grow-seg', String([0, 8, 14, 20].includes(st.obsHlGrow) ? st.obsHlGrow : 0), ['0', '8', '14', '20'], '0');
@@ -5704,6 +5713,8 @@ document.addEventListener('DOMContentLoaded', () => {
         st.obsShowBtn = $('cfg-obs-showbtn').checked;
         st.obsWinBtn = $('cfg-obs-winbtn').checked; paintObsWinBtn();
         st.readMode = $('cfg-read-mode').checked; paintActbar();
+        st.obsCursor = $('cfg-obs-cursor').checked;
+        if (!st.obsCursor) { const c0 = { type: 'CURSOR', hide: true }; obsWsSend(c0); if (state.overlayWindow && !state.overlayWindow.closed) try { state.overlayWindow.postMessage(c0, '*'); } catch (e) {} }
         if (!st.readMode) { state.obsFocusId = null; const m0 = { type: 'FOCUS_ALERT', id: null }; obsWsSend(m0); overlayPost(m0); }
         st.obsHlDim = $('cfg-hl-dim').checked;
         st.obsHlBlur = Math.max(0, Math.min(3, parseInt($('hl-blur-seg').dataset.v) || 0));
