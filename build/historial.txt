@@ -1,3 +1,9 @@
+Novedades de la 1.0.3:
+- Lista más simple: se respeta el orden elegido y el directo sigue lo que vos desplazás.
+- Botón ⋯ en cada tarjeta para guardar, ver en grande o ver el usuario (solo vos).
+- Opción para mostrar tu mouse en el directo (modo experto).
+- Corrección de errores y mejoras.
+
 Novedades de la 1.0.2:
 - Fila de lectura: las más viejas arriba, siempre hay una destacada y al marcarla leída pasa sola a la siguiente.
 - Barra arriba con la destacada y tus botones (marcar leída, guardar, usuario, ver en grande).
