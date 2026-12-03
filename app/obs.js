@@ -322,6 +322,7 @@
                         <span class="obs-tag ${d.platform || 'ceneka'}" data-el="platform">${({ youtube: '<i class="fa-brands fa-youtube"></i>', twitch: '<i class="fa-brands fa-twitch"></i>', kick: '<i class="fa-solid fa-bolt"></i>' })[d.platform] || '<i class="fa-solid fa-mug-hot"></i>'}${platformLabel}</span>
                         <div class="obs-amount${amtColor ? ' has-amt-color' : ''}${sty.amount ? ' tfx tfx-' + sty.amount.fx : ''}" data-el="amount" style="${amtColor ? '--amt-color:' + amtColor + ';' : ''}${sty.amount ? vars(sty.amount) : ''}"><span class="amt-full">${formattedAmt}</span><span class="amt-split"><b>${numPart}</b><small>${escapeHTML(curLabel)}</small></span></div>
 
+                        ${EMBED ? `<button type="button" class="obs-btn-dismiss emb-more" data-emb="menu" data-eid="${alertId}" title="Guardar, ver en grande, usuario (solo vos)"><i class="fa-solid fa-ellipsis"></i></button>` : ''}
                         <button class="obs-btn-dismiss" data-dismiss="${alertId}" title="Marcar leída">
                             <i class="fa-solid fa-check ico-check"></i>${EYE_SVG}
                         </button>
@@ -567,6 +568,11 @@
                     mirrorFocusSet(el && !el.dataset.leaving ? el : null);
                     if (STEP && STEP_DIM) { if (el && !el.dataset.leaving) { stepAuto = false; stepFocus(el); } else { stepAuto = true; stepEnsure(); } }
                 }
+            } else if (e.data && e.data.type === 'SCROLL_TO' && !PREVIEW && !FEAT_ZONE && !EMBED && scrollArea) {
+                // La lista del directo se desplaza igual que la tuya
+                const el = e.data.id ? container.querySelector('[data-alert-id="' + String(e.data.id).replace(/[^A-Za-z0-9_.-]/g, '') + '"]') : null;
+                if (e.data.top || !el) scrollArea.scrollTo({ top: 0, behavior: 'smooth' });
+                else scrollArea.scrollTo({ top: Math.max(0, el.offsetTop - container.offsetTop + (Number(e.data.frac) || 0) * el.offsetHeight), behavior: 'smooth' });
             } else if (e.data && (e.data.type === 'SUMMARY_SHOW' || e.data.type === 'SUMMARY_HIDE') && !PREVIEW && !FEAT_ZONE) {
                 showSummary(e.data.type === 'SUMMARY_SHOW' ? e.data.data : null);
             } else if (e.data && e.data.type === 'EMBED_SAVED' && EMBED) {
@@ -884,7 +890,8 @@
             const en = ENTER_TYPES.includes(st.enterFx) ? st.enterFx : 'pop';
             if (en === 'pop' || st.lite) delete document.documentElement.dataset.enter; else document.documentElement.dataset.enter = en;
             document.documentElement.classList.toggle('read-eye', st.readIcon === 'eye');
-            setStep(EMBED || (!!window.opener && !WS_MODE && !PREVIEW), false); // vista de la app y ventana Modo OBS: la rueda elige de a una; el resaltado es el mismo del directo
+            setStep((EMBED || (!!window.opener && !WS_MODE && !PREVIEW)) && st.readMode === true, false); // modo lectura (experto): una destacada a la vez
+            document.documentElement.classList.toggle('read-mode', st.readMode === true);
             applyCard(st.card);
             // Ancho de las tarjetas: el del diseño, uno elegido o todo el ancho; y dónde va la columna
             const cw = st.cardWidth, rt = document.documentElement;
@@ -1080,8 +1087,8 @@
         window.addEventListener('resize', () => { if (HL_GROW) hlRoom(); });
         // La destacada queda fija arriba de todo (en cualquier orden); el resto sigue en su orden debajo
         function applyPin() {
-            container.style.setProperty('--pin-order', sortOld && !amtSort ? '999999' : '-999999');
-            const f = container.querySelector('.obs-alert.mf-focus:not([data-leaving])') || (STEP ? container.querySelector('.obs-alert.step-focus:not([data-leaving])') : null);
+            // (Ya no se fija arriba: se respeta el orden elegido)
+            const f = null;
             container.querySelectorAll('.obs-alert.pin-top').forEach(x => { if (x !== f) x.classList.remove('pin-top'); });
             if (f) f.classList.add('pin-top');
         }
@@ -1158,7 +1165,27 @@
         // Con "Opacar las demás" prendido siempre hay una destacada: si no elegiste ninguna, la primera (sin mover la pantalla)
         // Mientras no uses la rueda, la destacada es siempre la primera de la lista (también cuando llegan nuevas)
         let stepAuto = true, progScrollUntil = 0;
-        const PIN_TOP = true; // la destacada va fija arriba: la barra de desplazamiento queda solo para mirar
+        const PIN_TOP = false;
+        // Sin modo lectura: donde te desplazás en la lista de la app (rueda o barra) es donde se ve en el directo
+        if (EMBED && scrollArea) {
+            let st = null, last = '';
+            scrollArea.addEventListener('scroll', () => {
+                if (STEP || !PANEL_WIN) return;
+                clearTimeout(st);
+                st = setTimeout(() => {
+                    const top = scrollArea.scrollTop < 4;
+                    const sTop = scrollArea.getBoundingClientRect().top;
+                    const list = Array.from(container.querySelectorAll('.obs-alert')).filter(x => !x.dataset.leaving && x.offsetParent !== null && !x.classList.contains('filtered-out'));
+                    const el = list.filter(x => x.getBoundingClientRect().bottom > sTop + 2).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
+                    if (!el && !top) return;
+                    const r = el ? el.getBoundingClientRect() : null;
+                    const frac = r ? Math.max(0, Math.min(1, (sTop - r.top) / Math.max(1, r.height))) : 0;
+                    const key = top ? 'top' : el.dataset.alertId + ':' + frac.toFixed(2);
+                    if (key === last) return; last = key;
+                    PANEL_WIN.postMessage({ type: 'EMBED_SCROLL', id: el ? el.dataset.alertId : '', frac, top }, '*');
+                }, 60);
+            }, { passive: true });
+        }
         // Vista de la app: si movés la barra, se destaca la tarjeta que queda arriba (igual que con la rueda)
         if (EMBED && scrollArea) {
             let barT = null, barHold = false, barUntil = 0;
@@ -1181,7 +1208,7 @@
             // Click en la tarjeta: se destaca y se abre en grande
             container.addEventListener('click', (e) => {
                 if (e.target.closest('button, a, [data-emb], [data-dismiss]')) return;
-                const el = e.target.closest('.obs-alert'); if (!el || el.dataset.leaving) return;
+                const el = e.target.closest('.obs-alert'); if (!el || el.dataset.leaving || !STEP) return;
                 stepAuto = false; stepFocus(el, true); // solo la destaca (igual que la ve tu público)
             });
         }

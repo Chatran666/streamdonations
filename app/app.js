@@ -197,7 +197,8 @@ document.addEventListener('DOMContentLoaded', () => {
             lite: false, // Modo liviano: sin efectos ni animaciones decorativas, voz de Windows
             obsExit: 'fade', // Cómo se va de OBS al marcarla leída
             obsAck: 'off', // Toque al marcarla leída: color del diseño, de la plataforma, blanco o nada (de entrada, nada)
-            obsWinBtn: false, // botón "Modo OBS" (ventana aparte) en la barra; la "Vista OBS" lo reemplaza
+            obsWinBtn: false,
+            readMode: false, // modo lectura (experto): una destacada a la vez // botón "Modo OBS" (ventana aparte) en la barra; la "Vista OBS" lo reemplaza
             obsShowBtn: false, // mostrar el tilde u ojito en la fuente de OBS por link (lo ve el público)
             obsEnter: 'pop', // Cómo aparece en OBS
             readIcon: 'check', // Ícono de "leído": tilde u ojo
@@ -1844,6 +1845,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function paintActbar() {
         const it = state.obsFocusId ? state.donations.find(d => d.id === state.obsFocusId && !d.isRead) : null;
         const nick = $('oa-nick'); if (!nick) return;
+        $('obs-actbar').classList.toggle('hidden', state.settings.readMode !== true);
         nick.textContent = it ? panelNick(it.nick) : 'ninguna';
         $('oa-amt').textContent = it && state.showAmounts ? (it.formattedAmount || '') : '';
         ['oa-read', 'oa-save', 'oa-user', 'oa-big'].forEach(k => { $(k).disabled = !it; });
@@ -2797,7 +2799,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ---- Menú rápido al tocar el nombre de alguien en el panel ----
-    function openUserMenu(id, anchor) {
+    function openUserMenu(id, anchor, cardMenu) {
         const item = state.donations.find(d => d.id === id);
         const menu = $('user-menu');
         if (!item || !menu) return;
@@ -2810,6 +2812,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const cur = test ? manual.find(x => x.i === testBox.ranks.get(key)) : manual.find(x => manualUsers(x.r).has(key));
         const rk = rankFor(item.nick, 'panel', item.isTest);
         menu.innerHTML = `
+            ${cardMenu ? `<button type="button" class="um-btn" id="um-big"><i class="fa-solid fa-expand"></i> Ver en grande</button>
+            <button type="button" class="um-btn" id="um-save"><i class="${item.saved ? 'fa-solid' : 'fa-regular'} fa-bookmark"></i> ${item.saved ? 'Quitar de guardadas' : 'Guardar'}</button>
+            <hr class="um-sep">` : ''}
             <div class="um-head"><strong>${escapeHTML(item.nick)}</strong>${rankBadgeHTML(rk)}</div>
             <div class="um-stats">${mine.length} donaci${mine.length === 1 ? 'ón' : 'ones'}${test ? ' de prueba' : ''} · ${formatMoney(Math.round(total), 'LOCAL')} en total</div>
             ${test ? '<p class="um-test-note"><i class="fa-solid fa-flask"></i> Prueba: lo que hagas acá no toca tus rangos ni bloqueos de verdad y se borra junto con las donaciones de prueba.</p>' : ''}
@@ -2842,6 +2847,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (fb) fb.addEventListener('click', () => { els.inputSearch.value = item.nick; state.filter.search = item.nick; render(); closeUserMenu(); els.inputSearch.focus(); });
         const bb = $('um-block');
         if (bb) bb.addEventListener('click', () => { toggleBlockUser(item.nick, test); closeUserMenu(); });
+        const ub = $('um-big');
+        if (ub) ub.addEventListener('click', () => { closeUserMenu(); window.openFocusModal(item.id); });
+        const us = $('um-save');
+        if (us) us.addEventListener('click', () => { window.toggleSavedState(item.id); closeUserMenu(); });
     }
     function closeUserMenu() { const m = $('user-menu'); if (m) m.classList.add('hidden'); }
     window.addEventListener('blur', () => setTimeout(() => { if (document.activeElement && document.activeElement.id === 'obs-embed-frame') closeUserMenu(); }, 0)); // click dentro de la vista
@@ -2961,6 +2970,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (state.obsFocusId) { const src = event.source; setTimeout(() => { try { src.postMessage({ type: 'FOCUS_ALERT', id: state.obsFocusId }, '*'); } catch (e) {} }, 600); }
             console.log("📺 Ventana de Modo OBS conectada y sincronizada.");
             syncUnreadToOverlay();
+        } else if (event.data && event.data.type === 'EMBED_SCROLL' && event.source === embedWin()) {
+            // Donde te desplazás en la lista es donde se ve en el directo
+            const m = { type: 'SCROLL_TO', id: typeof event.data.id === 'string' ? event.data.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : '', frac: Math.max(0, Math.min(1, Number(event.data.frac) || 0)), top: !!event.data.top };
+            obsWsSend(m);
+            if (state.overlayWindow && !state.overlayWindow.closed) try { state.overlayWindow.postMessage(m, '*'); } catch (e) {}
         } else if (event.data && event.data.type === 'EMBED_HOTKEY' && event.source === embedWin()) {
             // Teclas apretadas con el foco dentro de la vista: hacen lo mismo que en el resto de la app
             const k = String(event.data.key || '').slice(0, 12), c = String(event.data.code || '').slice(0, 16);
@@ -2971,18 +2985,18 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!state.donations.some(d => d.id === id)) return;
             if (event.data.act === 'save') window.toggleSavedState(id);
             else if (event.data.act === 'focus') window.openFocusModal(id);
-            else if (event.data.act === 'user') {
+            else if (event.data.act === 'user' || event.data.act === 'menu') {
                 const fr = $('obs-embed-frame').getBoundingClientRect(), r = event.data.rect || {};
                 const n = v => Number.isFinite(+v) ? +v : 0;
                 const box = { left: fr.left + n(r.left), right: fr.left + n(r.right), top: fr.top + n(r.top), bottom: fr.top + n(r.bottom) };
-                openUserMenu(id, { getBoundingClientRect: () => box });
+                openUserMenu(id, { getBoundingClientRect: () => box }, event.data.act === 'menu');
             }
         } else if (event.data && event.data.type === 'OBS_STEP') {
             // La que destacaste con la rueda en la ventana "Modo OBS": también en el directo
             const id = typeof event.data.id === 'string' ? event.data.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : null;
             obsWsSend({ type: 'FOCUS_ALERT', id: id || null });
             overlayPost({ type: 'FOCUS_ALERT', id: id || null }); // la vista y la ventana muestran el mismo resaltado que el directo
-            state.obsFocusId = id || null; paintActbar();
+            state.obsFocusId = state.settings.readMode === true ? (id || null) : null; paintActbar();
         } else if (event.data && event.data.type === 'OBS_FILTER') {
             shareObsFilter(event.data, 'window');
         } else if (event.data && event.data.type === 'MARK_READ') {
@@ -5069,7 +5083,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ---- "Replicar en OBS": qué donación estás viendo en el panel ----
     function mirrorFocus(id) {
-        if (!mirrorActive()) return;
+        if (!mirrorActive() || state.settings.readMode !== true) return; // sin modo lectura no se destaca ninguna
         const msg = { type: 'FOCUS_ALERT', id: id || null };
         obsWsSend(msg);
         overlayPost(msg);
@@ -5405,6 +5419,7 @@ document.addEventListener('DOMContentLoaded', () => {
         segSet('ack-seg', ['design', 'platform', 'white', 'off'].includes(st.obsAck) ? st.obsAck : 'off', ['design', 'platform', 'white', 'off'], 'off');
         $('cfg-obs-showbtn').checked = st.obsShowBtn === true;
         $('cfg-obs-winbtn').checked = st.obsWinBtn === true;
+        $('cfg-read-mode').checked = st.readMode === true;
         $('cfg-hl-dim').checked = st.obsHlDim !== false;
         segSet('hl-blur-seg', String([0, 1, 2, 3].includes(st.obsHlBlur) ? st.obsHlBlur : 0), ['0', '1', '2', '3'], '0');
         segSet('hl-grow-seg', String([0, 8, 14, 20].includes(st.obsHlGrow) ? st.obsHlGrow : 0), ['0', '8', '14', '20'], '0');
@@ -5688,6 +5703,8 @@ document.addEventListener('DOMContentLoaded', () => {
         st.obsAck = ['design', 'platform', 'white', 'off'].includes($('ack-seg').dataset.v) ? $('ack-seg').dataset.v : 'off';
         st.obsShowBtn = $('cfg-obs-showbtn').checked;
         st.obsWinBtn = $('cfg-obs-winbtn').checked; paintObsWinBtn();
+        st.readMode = $('cfg-read-mode').checked; paintActbar();
+        if (!st.readMode) { state.obsFocusId = null; const m0 = { type: 'FOCUS_ALERT', id: null }; obsWsSend(m0); overlayPost(m0); }
         st.obsHlDim = $('cfg-hl-dim').checked;
         st.obsHlBlur = Math.max(0, Math.min(3, parseInt($('hl-blur-seg').dataset.v) || 0));
         st.obsHlGrow = [0, 8, 14, 20].includes(parseInt($('hl-grow-seg').dataset.v)) ? parseInt($('hl-grow-seg').dataset.v) : 0;
@@ -8906,9 +8923,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function style29() {
         const st = state.settings;
         if (!els.modalSettings.classList.contains('hidden') && $('enter-seg').dataset.v) {
-            return { enterFx: $('enter-seg').dataset.v, readIcon: $('readicon-seg').dataset.v || 'check', card: cardFromForm(), gap: $('cfg-obs-gap-auto').checked ? null : Number($('cfg-obs-gap').value), cardWidth: cardWFromForm(), cardAlign: $('cardalign-seg').dataset.v || 'center' };
+            return { enterFx: $('enter-seg').dataset.v, readIcon: $('readicon-seg').dataset.v || 'check', readMode: $('cfg-read-mode').checked, card: cardFromForm(), gap: $('cfg-obs-gap-auto').checked ? null : Number($('cfg-obs-gap').value), cardWidth: cardWFromForm(), cardAlign: $('cardalign-seg').dataset.v || 'center' };
         }
-        return { enterFx: ENTER_TYPES.includes(st.obsEnter) ? st.obsEnter : 'pop', readIcon: st.readIcon === 'eye' ? 'eye' : 'check', card: cleanCard(st.obsCard), gap: cleanGap(st.obsGap), cardWidth: cleanCardW(st.obsCardWidth), cardAlign: ['left', 'right'].includes(st.obsCardAlign) ? st.obsCardAlign : 'center' };
+        return { enterFx: ENTER_TYPES.includes(st.obsEnter) ? st.obsEnter : 'pop', readIcon: st.readIcon === 'eye' ? 'eye' : 'check', readMode: st.readMode === true, card: cleanCard(st.obsCard), gap: cleanGap(st.obsGap), cardWidth: cleanCardW(st.obsCardWidth), cardAlign: ['left', 'right'].includes(st.obsCardAlign) ? st.obsCardAlign : 'center' };
     }
     function update29Form() {
         $('card-corner-opts').classList.toggle('hidden', !$('cfg-card-corner').checked);

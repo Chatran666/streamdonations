@@ -264,9 +264,10 @@
         /* Arriba al centro de la tarjeta, siempre a la vista (solo en la vista de la app; el público no los ve) */
         .emb-tools { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 20; display: inline-flex; gap: 4px; opacity: .8; transition: opacity .15s; }
         .obs-alert:hover .emb-tools, .emb-tools:focus-within { opacity: 1; }
-        :root.obs-embed .obs-alert { cursor: pointer; }
+        :root.obs-embed.read-mode .obs-alert { cursor: pointer; }
+        .emb-more { margin-right: 4px; }
         #alerts-container > .obs-alert.pin-top { order: var(--pin-order, -999999) !important; }
-        :root.obs-embed .obs-btn-dismiss { display: none !important; } /* en la app se marca leída desde la barra de arriba (la destacada) */
+        :root.obs-embed.read-mode .obs-btn-dismiss { display: none !important; } /* en la app se marca leída desde la barra de arriba (la destacada) */
         .emb-btn { width: 26px; height: 22px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25);
             background: rgba(0,0,0,.45); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: .7rem; padding: 0; }
         .emb-btn:hover { background: rgba(0,0,0,.7); border-color: rgba(255,255,255,.5); }

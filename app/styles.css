@@ -3616,3 +3616,4 @@ html:root.cd-ms.cd-ms .donation-card .card-message { zoom: var(--cd-ms); }
 .oa-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .oa-btns .btn:disabled { opacity: .4; cursor: default; }
 #oa-save.is-saved { color: #F59E0B; border-color: rgba(245,158,11,.6); }
+.um-sep { border: 0; border-top: 1px solid var(--border-color, rgba(255,255,255,.1)); margin: 6px 0; }
