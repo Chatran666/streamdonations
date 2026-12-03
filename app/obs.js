@@ -302,11 +302,7 @@
 
             if (sty.card) alertEl.classList.add('sfx-host');
             alertEl.innerHTML = ringHTML(sty.card) + '<span class="feat-smoke" aria-hidden="true"></span>' + '<div class="obs-cb" aria-hidden="true"></div><div class="obs-cc" aria-hidden="true"></div>' + `
-${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
-                            <button type="button" class="emb-btn" data-emb="save" data-eid="${alertId}" title="Guardar"><i class="fa-regular fa-bookmark"></i></button>
-                            <button type="button" class="emb-btn" data-emb="user" data-eid="${alertId}" title="Opciones de este usuario (bloquear, rango…)"><i class="fa-solid fa-user-gear"></i></button>
-                            <button type="button" class="emb-btn" data-emb="focus" data-eid="${alertId}" title="Abrir en grande"><i class="fa-solid fa-expand"></i></button>
-                        </span>` : ''}
+
 
                 <div class="obs-header">
                     <div class="obs-donor">
@@ -560,8 +556,13 @@ ${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
             } else if (e.data && e.data.type === 'FOCUS_ALERT' && !PREVIEW && !FEAT_ZONE) {
                 // "Replicar en OBS": la que estás viendo en el panel queda al 100 % y el resto atenuado
                 const el = e.data.id ? container.querySelector('[data-alert-id="' + String(e.data.id).replace(/[^A-Za-z0-9_.-]/g, '') + '"]') : null;
-                mirrorFocusSet(el && !el.dataset.leaving ? el : null);
-                if (STEP && STEP_DIM) { if (el && !el.dataset.leaving) { stepAuto = false; stepFocus(el); } else { stepAuto = true; stepEnsure(); } }
+                if (EMBED && STEP) {
+                    if (el && !el.dataset.leaving) { mirrorFocusSet(el); stepAuto = false; if (!el.classList.contains('step-focus')) stepFocus(el); }
+                    else { lastSharedStep = undefined; shareStep(); }
+                } else {
+                    mirrorFocusSet(el && !el.dataset.leaving ? el : null);
+                    if (STEP && STEP_DIM) { if (el && !el.dataset.leaving) { stepAuto = false; stepFocus(el); } else { stepAuto = true; stepEnsure(); } }
+                }
             } else if (e.data && (e.data.type === 'SUMMARY_SHOW' || e.data.type === 'SUMMARY_HIDE') && !PREVIEW && !FEAT_ZONE) {
                 showSummary(e.data.type === 'SUMMARY_SHOW' ? e.data.data : null);
             } else if (e.data && e.data.type === 'EMBED_SAVED' && EMBED) {
@@ -1115,8 +1116,8 @@ ${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
         }
         let STEP = false, STEP_DIM = true;
         // En el orden en que se ven (con "más antiguas primero" o por monto, el orden en pantalla no es el del HTML)
-        function stepCards() {
-            const list = Array.from(container.querySelectorAll('.obs-alert')).filter(el => !el.dataset.leaving && el.offsetParent !== null);
+        function stepCards(keep) {
+            const list = Array.from(container.querySelectorAll('.obs-alert')).filter(el => (el === keep || !el.dataset.leaving) && el.offsetParent !== null);
             if (amtSort) return list.sort((a, b) => (Number(a.style.order) || 0) - (Number(b.style.order) || 0));
             return sortOld ? list.reverse() : list;
         }
@@ -1135,7 +1136,7 @@ ${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
             clearTimeout(shareStepT);
             shareStepT = setTimeout(() => {
                 const f = container.querySelector('.obs-alert.step-focus');
-                const id = !stepAuto && f && !f.dataset.leaving ? f.dataset.alertId : null;
+                const id = (EMBED || !stepAuto) && f && !f.dataset.leaving ? f.dataset.alertId : null;
                 if (id === lastSharedStep) return;
                 lastSharedStep = id;
                 try { PANEL_WIN.postMessage({ type: 'OBS_STEP', id }, '*'); } catch (e) {}
@@ -1157,7 +1158,7 @@ ${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
                 clearTimeout(barT);
                 barT = setTimeout(() => {
                     const list = stepCards(); if (!list.length) return;
-                    if (scrollArea.scrollTop < 10) { stepAuto = true; if (STEP_DIM) stepFocus(list[0], true); else stepFocus(null); shareStep(); return; }
+                    if (scrollArea.scrollTop < 10) { stepAuto = true; if (STEP_DIM || EMBED) stepFocus(list[0], true); else stepFocus(null); shareStep(); return; }
                     const top = scrollArea.getBoundingClientRect().top;
                     const el = list.find(x => x.getBoundingClientRect().bottom > top + 24) || list[list.length - 1];
                     stepAuto = false; stepFocus(el, true);
@@ -1167,19 +1168,30 @@ ${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
             container.addEventListener('click', (e) => {
                 if (e.target.closest('button, a, [data-emb], [data-dismiss]')) return;
                 const el = e.target.closest('.obs-alert'); if (!el || el.dataset.leaving) return;
-                stepAuto = false; stepFocus(el, true);
-                if (PANEL_WIN) PANEL_WIN.postMessage({ type: 'EMBED_ACT', act: 'focus', id: el.dataset.alertId }, '*');
+                stepAuto = false; stepFocus(el, true); // solo la destaca (igual que la ve tu público)
             });
         }
         function stepEnsure() {
+            if (EMBED && STEP) { // fila de lectura: siempre hay una destacada (la primera si no elegiste otra)
+                const list = stepCards(); if (!list.length) { lastSharedStep = undefined; shareStep(); return; }
+                if (!list.some(x => x.classList.contains('step-focus'))) stepFocus(list[0], true);
+                return;
+            }
             if (!STEP || !STEP_DIM) return;
             const list = stepCards();
             if (!list.length) { document.documentElement.classList.remove('step-on'); return; }
             if (stepAuto) { if (!list[0].classList.contains('step-focus')) stepFocus(list[0], true); }
             else if (!list.some(x => x.classList.contains('step-focus'))) stepFocus(list[0], true);
         }
-        new MutationObserver(() => { if (STEP && STEP_DIM) setTimeout(stepEnsure, 0); }).observe(container, { childList: true });
+        new MutationObserver(() => { if (STEP && (STEP_DIM || EMBED)) setTimeout(stepEnsure, 0); }).observe(container, { childList: true });
         function stepAfterLeave(el) {
+            if (EMBED) {
+                const vis = stepCards(el), i = vis.indexOf(el), rest = vis.filter(x => x !== el);
+                const next = i >= 0 ? (vis[i + 1] || vis[i - 1] || null) : (rest[0] || null);
+                el.classList.remove('step-focus');
+                setTimeout(() => { if (next && !next.dataset.leaving) stepFocus(next, true); stepEnsure(); }, 0);
+                return;
+            }
             const list = stepCards().filter(x => x !== el), all = Array.from(container.querySelectorAll('.obs-alert')), i = all.indexOf(el);
             const next = all.slice(i + 1).find(x => list.includes(x)) || all.slice(0, i).reverse().find(x => list.includes(x)) || null;
             el.classList.remove('step-focus');
@@ -1199,7 +1211,7 @@ ${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
             stepAuto = false;
             if (cur < 0) { if (dir > 0) stepFocus(list[0]); return; }
             const ni = cur + dir;
-            if (ni < 0) { stepAuto = true; if (STEP_DIM) stepFocus(list[0]); else stepFocus(null); shareStep(); scrollArea.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+            if (ni < 0) { stepAuto = true; if (STEP_DIM || EMBED) stepFocus(list[0]); else stepFocus(null); shareStep(); scrollArea.scrollTo({ top: 0, behavior: 'smooth' }); return; }
             if (ni < list.length) stepFocus(list[ni]);
         }
         if (EMBED) {
@@ -1227,7 +1239,7 @@ ${EMBED ? `<span class="emb-tools" aria-label="Solo para vos">
             stepAuto = false;
             if (cur < 0) { if (dir > 0) stepFocus(list[0]); return; }
             const ni = cur + dir;
-            if (ni < 0) { stepAuto = true; if (STEP_DIM) stepFocus(list[0]); else stepFocus(null); shareStep(); scrollArea.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+            if (ni < 0) { stepAuto = true; if (STEP_DIM || EMBED) stepFocus(list[0]); else stepFocus(null); shareStep(); scrollArea.scrollTo({ top: 0, behavior: 'smooth' }); return; }
             if (ni < list.length) stepFocus(list[ni]);
         }, { passive: false });
         let lastBgCfg = null;

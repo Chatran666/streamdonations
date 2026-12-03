@@ -253,7 +253,16 @@
         <!-- Main Display Feed Area -->
         <!-- Vista OBS dentro de la app: la misma página de OBS, sin abrir otra ventana -->
         <div class="sync-paused-bar hidden" id="sync-paused-bar" role="status"><i class="fa-solid fa-pause"></i> <span><strong>Sincronización en pausa</strong>: OBS no sigue lo que hacés. Si tildás o eliminás una, igual se va del directo.</span><button type="button" class="btn btn-sm btn-primary" id="btn-sync-resume"><i class="fa-solid fa-play"></i> Reanudar</button></div>
-        <section class="obs-embed hidden" id="obs-embed" aria-label="Vista OBS"><div class="obs-hold hidden" id="obs-hold" aria-live="polite"></div><iframe id="obs-embed-frame" title="Vista OBS"></iframe></section>
+        <section class="obs-embed hidden" id="obs-embed" aria-label="Vista OBS"><div class="obs-actbar" id="obs-actbar" aria-live="polite">
+            <span class="oa-tag" title="Solo la ves vos"><i class="fa-solid fa-user-lock"></i></span>
+            <span class="oa-who"><span class="oa-label">Destacada:</span> <strong id="oa-nick">ninguna</strong> <span class="oa-amt" id="oa-amt"></span></span>
+            <span class="oa-btns">
+                <button type="button" class="btn btn-sm btn-primary" id="oa-read" title="Marcar leída (tecla M). Pasa sola a la siguiente"><i class="fa-solid fa-check"></i> Marcar leída</button>
+                <button type="button" class="btn btn-sm btn-outline" id="oa-save" title="Guardar"><i class="fa-regular fa-bookmark"></i> <span>Guardar</span></button>
+                <button type="button" class="btn btn-sm btn-outline" id="oa-user" title="Rango, ver sus donaciones, bloquear"><i class="fa-solid fa-user-gear"></i> Usuario</button>
+                <button type="button" class="btn btn-sm btn-outline" id="oa-big" title="Leer el mensaje en grande (solo vos)"><i class="fa-solid fa-expand"></i> Ver en grande</button>
+            </span>
+        </div><div class="obs-hold hidden" id="obs-hold" aria-live="polite"></div><iframe id="obs-embed-frame" title="Vista OBS"></iframe></section>
         <main class="feed-wrapper split-mode" id="feed-wrapper">
             <!-- Columnas por plataforma (vista dividida) -->
             <div id="platform-columns" style="display: contents"></div>

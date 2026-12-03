@@ -73,7 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
         donations: initialDonations,
         filter: {
             search: '',
-            sort: 'newest', // 'newest' | 'oldest' | 'highest' | 'lowest'
+            sort: 'oldest', // fila de lectura: las más viejas arriba, las nuevas entran abajo
             platform: 'all', // 'all' | 'ceneka' | 'youtube'
             minAmount: 0,
             dateFrom: null, // Date object: solo mostrar donaciones desde esta fecha/hora
@@ -336,6 +336,8 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {}
     // 2.9.11: el diseño "Compacto" se sacó; quien lo tenía pasa a "Tarjeta"
     if (state.settings.obsDesign === 'compacto') state.settings.obsDesign = 'tarjeta';
+    // 1.0.2: sin cartelitos por cada donación nueva (ya aparece en la lista)
+    if (!state.settings.v102) { state.settings.donationToasts = false; state.settings.v102 = true; }
     // 1.0.1: con una sola vista, el mínimo "del panel" y el "de OBS" son lo mismo: queda solo el de OBS
     if ((state.settings.minDisplayAmount || 0) > 0) {
         if (!(state.settings.obsMinAmount > 0)) state.settings.obsMinAmount = state.settings.minDisplayAmount;
@@ -1838,6 +1840,27 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // --- Render Cards & Stats ---
+    // Barra de la destacada (solo vos): todo actúa sobre la que está destacada en la lista y en el directo
+    function paintActbar() {
+        const it = state.obsFocusId ? state.donations.find(d => d.id === state.obsFocusId && !d.isRead) : null;
+        const nick = $('oa-nick'); if (!nick) return;
+        nick.textContent = it ? panelNick(it.nick) : 'ninguna';
+        $('oa-amt').textContent = it && state.showAmounts ? (it.formattedAmount || '') : '';
+        ['oa-read', 'oa-save', 'oa-user', 'oa-big'].forEach(k => { $(k).disabled = !it; });
+        const sv = $('oa-save');
+        sv.classList.toggle('is-saved', !!(it && it.saved));
+        sv.querySelector('i').className = it && it.saved ? 'fa-solid fa-bookmark' : 'fa-regular fa-bookmark';
+        sv.querySelector('span').textContent = it && it.saved ? 'Guardada' : 'Guardar';
+    }
+    {
+        const cur = () => state.obsFocusId && state.donations.find(d => d.id === state.obsFocusId && !d.isRead);
+        $('oa-read').addEventListener('click', () => { const it = cur(); if (it) window.toggleReadState(it.id); });
+        $('oa-save').addEventListener('click', () => { const it = cur(); if (it) { window.toggleSavedState(it.id); paintActbar(); } });
+        $('oa-user').addEventListener('click', (e) => { const it = cur(); if (it) { e.stopPropagation(); openUserMenu(it.id, e.currentTarget); } });
+        $('oa-big').addEventListener('click', () => { const it = cur(); if (it) window.openFocusModal(it.id); });
+        paintActbar();
+    }
+
     // Vista OBS: las donaciones en espera (retraso antes de OBS) no están todavía en la vista del público,
     // así que se muestran en una franja arriba que solo ves vos, para leerlas, mostrarlas ya o descartarlas
     function renderHoldStrip() {
@@ -1868,6 +1891,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function render() {
         const filtered = getFilteredDonations();
         try { renderHoldStrip(); } catch (e) {}
+        try { paintActbar(); } catch (e) {}
         try { applyObsEmbed(); const w = embedWin(); if (w) w.postMessage({ type: 'EMBED_SAVED', ids: state.donations.filter(d => d.saved && !d.isRead).map(d => d.id) }, '*'); } catch (e) {}
 
         updateStats();
@@ -2724,7 +2748,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.closeFocusModal = function() {
         els.modalFocus.classList.add('hidden');
         state.activeFocusId = null;
-        mirrorFocus(null);
+        mirrorFocus(!personalView() && state.obsFocusId ? state.obsFocusId : null); // la destacada sigue destacada en el directo
     };
 
     els.btnCloseFocus.addEventListener('click', window.closeFocusModal);
@@ -2864,7 +2888,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } else pushToOverlay(item); // restaurada: vuelve a aparecer en OBS
             saveDonationsToStorage();
             render();
-            showToast(item.isRead ? 'Chat marcado como leído' : 'Chat restaurado a pendientes', 'info');
+            if (!item.isRead) showToast('Chat restaurado a pendientes', 'info'); // al marcar leída no hace falta cartel: la tarjeta se va
         }
     };
 
@@ -2926,7 +2950,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (item && !item.isRead) {
             item.isRead = true;
             saveDonationsToStorage(); render();
-            showToast(`Chat de ${escapeHTML(item.nick)} marcado como leído desde OBS`, 'info');
         }
     }
     window.addEventListener('message', (event) => {
@@ -2935,6 +2958,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (event.source !== embedWin()) state.overlayWindow = event.source;
             applyTextScales();
             if (wsSummary) try { event.source.postMessage(wsSummary, '*'); } catch (e) {}
+            if (state.obsFocusId) { const src = event.source; setTimeout(() => { try { src.postMessage({ type: 'FOCUS_ALERT', id: state.obsFocusId }, '*'); } catch (e) {} }, 600); }
             console.log("📺 Ventana de Modo OBS conectada y sincronizada.");
             syncUnreadToOverlay();
         } else if (event.data && event.data.type === 'EMBED_HOTKEY' && event.source === embedWin()) {
@@ -2958,6 +2982,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const id = typeof event.data.id === 'string' ? event.data.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : null;
             obsWsSend({ type: 'FOCUS_ALERT', id: id || null });
             overlayPost({ type: 'FOCUS_ALERT', id: id || null }); // la vista y la ventana muestran el mismo resaltado que el directo
+            state.obsFocusId = id || null; paintActbar();
         } else if (event.data && event.data.type === 'OBS_FILTER') {
             shareObsFilter(event.data, 'window');
         } else if (event.data && event.data.type === 'MARK_READ') {
@@ -2973,7 +2998,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     saveDonationsToStorage();
                     render();
                     dismissOverlayAlert(item.id); // que se vaya también de las otras pantallas de OBS (ventana, Vista OBS y directo)
-                    showToast(`Chat de ${escapeHTML(item.nick)} marcado como leído desde OBS`, 'info');
                 }
             }
         }
@@ -2995,7 +3019,6 @@ document.addEventListener('DOMContentLoaded', () => {
                         saveDonationsToStorage();
                         render();
                         dismissOverlayAlert(item.id);
-                        showToast(`Chat de ${escapeHTML(item.nick)} marcado como leído desde OBS`, 'info');
                     }
                 }
             }
@@ -3212,7 +3235,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         setTimeout(() => {
             toast.style.opacity = '0';
-            toast.style.transform = 'translateX(30px)';
+            toast.style.transform = 'translateY(-10px)';
             setTimeout(() => toast.remove(), 300);
         }, 3500);
     }
@@ -3894,7 +3917,6 @@ document.addEventListener('DOMContentLoaded', () => {
                                     saveDonationsToStorage();
                                     render();
                                     dismissOverlayAlert(item.id);
-                                    showToast(`Chat de ${escapeHTML(item.nick)} marcado como leído desde OBS`, 'info');
                                 }
                             }
                         }
@@ -3911,6 +3933,7 @@ document.addEventListener('DOMContentLoaded', () => {
         render();
     });
 
+    els.selectSort.value = state.filter.sort;
     els.selectSort.addEventListener('change', (e) => {
         state.filter.sort = e.target.value;
         render();
@@ -8304,6 +8327,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (lastObsStylePayload) obsWsSend({ type: 'STYLE_UPDATE', data: lastObsStylePayload }, only);
         if (wsGoal) obsWsSend({ type: 'GOAL_UPDATE', data: wsGoal }, only);
         if (wsSummary) obsWsSend(wsSummary, only);
+        if (state.obsFocusId) setTimeout(() => obsWsSend({ type: 'FOCUS_ALERT', id: state.obsFocusId }, only), 400); // la destacada, también en la fuente que recién se conecta
         state.donations.filter(d => !d.isRead && (!belowMin(d, state.settings.obsMinAmount) || isFeatured(d))).reverse()
             .forEach(d => obsWsSend({ type: 'NEW_DONATION', data: Object.assign(overlayPayload(d), belowMin(d, state.settings.obsMinAmount) ? { featOnly: true } : {}) }, only));
         if (obsFilterShared) obsWsSend(Object.assign({ type: 'SET_FILTER' }, obsFilterShared), only);

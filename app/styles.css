@@ -1047,8 +1047,10 @@ body {
 /* Toast Notifications */
 .toast-container {
     position: fixed;
-    bottom: 20px;
-    right: 20px;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    align-items: center;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -1069,13 +1071,14 @@ body {
     font-size: 0.85rem;
     box-shadow: 0 10px 25px rgba(var(--shade-rgb), calc(0.5 * var(--shade-k)));
     animation: toastIn 0.3s ease;
-    pointer-events: auto;
-    min-width: 260px;
+    pointer-events: none;
+    padding: 7px 14px;
+    font-size: 0.8rem;
 }
 
 @keyframes toastIn {
-    from { opacity: 0; transform: translateX(30px); }
-    to { opacity: 1; transform: translateX(0); }
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 .toast.success { border-left: 4px solid #10B981; }
@@ -3599,9 +3602,17 @@ html:root.cd-ms.cd-ms .donation-card .card-message { zoom: var(--cd-ms); }
 .sync-paused-bar > span { flex: 1; min-width: 0; }
 .sync-paused-bar.hidden { display: none; }
 
-/* Con Opciones abiertas, los avisos suben para no tapar "Guardar cambios" */
-body:has(#modal-settings:not(.hidden)) .toast-container { bottom: 92px; }
 
 /* Resumen del directo: botones */
 #modal-session .modal-footer { flex-wrap: wrap; gap: 8px; }
 #btn-session-obs.on { border-color: rgba(74, 222, 128, .7); color: #4ADE80; background: rgba(74, 222, 128, .1); }
+
+/* Barra de la destacada (solo vos) */
+.obs-actbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; background: var(--bg-card, rgba(255,255,255,.04)); border-bottom: 1px solid var(--border-color, rgba(255,255,255,.08)); }
+.oa-tag { color: var(--text-secondary, #aaa); font-size: .85rem; }
+.oa-who { flex: 1; min-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+.oa-label { color: var(--text-secondary, #aaa); }
+.oa-amt { color: var(--accent-green, #4ADE80); font-weight: 700; margin-left: 4px; }
+.oa-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.oa-btns .btn:disabled { opacity: .4; cursor: default; }
+#oa-save.is-saved { color: #F59E0B; border-color: rgba(245,158,11,.6); }
