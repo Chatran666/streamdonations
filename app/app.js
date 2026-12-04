@@ -2693,6 +2693,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.openFocusModal = function(id) {
         const item = state.donations.find(d => d.id === id);
         if (!item) return;
+        setUiFreeze(true);
         mirrorFocus(item.isRead && item.id !== heldReadId ? null : item.id);
 
         state.activeFocusId = id;
@@ -2752,6 +2753,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.closeFocusModal = function() {
         els.modalFocus.classList.add('hidden');
+        setUiFreeze(uiBusy());
         state.activeFocusId = null;
         mirrorFocus(!personalView() && state.obsFocusId ? state.obsFocusId : null); // la destacada sigue destacada en el directo
     };
@@ -2829,6 +2831,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <button type="button" class="um-btn${blk ? '' : ' danger'}" id="um-block"><i class="fa-solid fa-user-slash"></i> ${blk ? 'Desbloquear' : 'Bloquear'}</button>`;
         if (menu.parentElement !== document.body) document.body.appendChild(menu);
         menu.classList.remove('hidden');
+        setUiFreeze(true);
         const r = anchor.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
         menu.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px';
         menu.style.top = (r.bottom + h + 8 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + 'px';
@@ -2855,7 +2858,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const us = $('um-save');
         if (us) us.addEventListener('click', () => { window.toggleSavedState(item.id); closeUserMenu(); });
     }
-    function closeUserMenu() { const m = $('user-menu'); if (m) m.classList.add('hidden'); }
+    function closeUserMenu() { const m = $('user-menu'); if (m && !m.classList.contains('hidden')) { m.classList.add('hidden'); setUiFreeze(uiBusy()); } }
     window.addEventListener('blur', () => setTimeout(() => { if (document.activeElement && document.activeElement.id === 'obs-embed-frame') closeUserMenu(); }, 0)); // click dentro de la vista
     document.addEventListener('click', (e) => { if (!e.target.closest('#user-menu') && !e.target.closest('[data-act="user"]')) closeUserMenu(); });
     document.addEventListener('keydown', (e) => {
@@ -2982,6 +2985,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (state.overlayWindow && !state.overlayWindow.closed) try { state.overlayWindow.postMessage(m, '*'); } catch (e) {}
         } else if (event.data && event.data.type === 'EMBED_SCROLL' && event.source === embedWin()) {
             // Donde te desplazás en la lista es donde se ve en el directo
+            closeUserMenu(); // si bajás la lista, el menú de una tarjeta ya no queda al lado de ella
             const m = { type: 'SCROLL_TO', id: typeof event.data.id === 'string' ? event.data.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : '', frac: Math.max(0, Math.min(1, Number(event.data.frac) || 0)), top: !!event.data.top };
             obsWsSend(m);
             if (state.overlayWindow && !state.overlayWindow.closed) try { state.overlayWindow.postMessage(m, '*'); } catch (e) {}
@@ -3805,8 +3809,19 @@ document.addEventListener('DOMContentLoaded', () => {
     setInterval(() => refreshFx(false), 30 * 60000);
 
     // --- MODO OBS (Overlay Popup Engine & OBS Studio Source) ---
+    // Mientras tenés abierto un menú o "Ver en grande", la lista no se mueve: las nuevas esperan y entran al cerrar
+    let freezeQ = [], freezeT = null;
+    function setUiFreeze(on) {
+        state.uiFreeze = !!on;
+        clearTimeout(freezeT);
+        if (on) { freezeT = setTimeout(() => setUiFreeze(false), 120000); return; } // por las dudas: nunca más de 2 minutos
+        const q = freezeQ; freezeQ = [];
+        q.forEach(id => { const d = state.donations.find(x => x.id === id); if (d && !d.isRead && !d.blocked) pushToOverlay(d); });
+    }
+    function uiBusy() { return !$('user-menu').classList.contains('hidden') || !els.modalFocus.classList.contains('hidden'); }
     function pushToOverlay(donation) {
         if (!donation) return;
+        if (state.uiFreeze) { if (!freezeQ.includes(donation.id)) freezeQ.push(donation.id); return; }
         // Si hay un monto mínimo configurado y la donación es menor, no se envía a OBS
         // (las destacadas igual van a la fuente "Destacadas", aunque no lleguen al mínimo)
         const below = belowMin(donation, state.settings.obsMinAmount);
