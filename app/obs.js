@@ -334,9 +334,9 @@
 
             placeElements(alertEl);
 
-            // Si estás leyendo más abajo, la pantalla NO salta arriba: se mantiene donde estabas
-            const reading = scrollArea && scrollArea.scrollTop > 30;
-            const prevHeight = scrollArea ? scrollArea.scrollHeight : 0;
+            // La lista NO se mueve cuando entra una nueva: la tarjeta que tenías a la vista queda en el mismo lugar de la pantalla
+            const anchor = visibleAnchor();
+            const aTop = anchor ? anchor.getBoundingClientRect().top : 0;
             // En su lugar por fecha (una restaurada a pendientes no queda arriba de las más nuevas)
             const ts = Number(d.timestamp) || 0;
             if (ts) alertEl.dataset.ts = String(ts);
@@ -344,11 +344,11 @@
             const newest = Array.from(container.children).find(x => x.classList.contains('obs-alert'));
             if (ts && newest && Number(newest.dataset.ts || 0) > ts) { if (older) container.insertBefore(alertEl, older); else container.appendChild(alertEl); }
             else container.prepend(alertEl);
+            if (amtSort) applyFilter(); // que ocupe su lugar por monto ya mismo
             updateAlertCounter();
-            if (reading) {
-                scrollArea.scrollTop += scrollArea.scrollHeight - prevHeight;
-                if (!alertEl.classList.contains('filtered-out') && !alertEl.classList.contains('not-linked')) newWhileReading++;
-                updateNewIndicator();
+            if (scrollArea && anchor) {
+                const dy = anchor.getBoundingClientRect().top - aTop;
+                if (Math.abs(dy) > 0.5) scrollArea.scrollTop += dy;
             }
 
             // Se oculta sola después de la duración configurada en la app (no la marca como leída)
@@ -357,10 +357,18 @@
                 setTimeout(() => dismissAlert(alertId), secs * 1000);
             }
 
-            // Si estabas arriba de todo, la nueva queda a la vista
-            if (scrollArea && !reading) {
-                scrollArea.scrollTop = 0;
-            }
+        }
+        // La primera tarjeta que se ve en pantalla (para que nada se mueva al entrar otra)
+        function visibleAnchor() {
+            if (!scrollArea) return null;
+            const top = scrollArea.getBoundingClientRect().top;
+            let best = null, bt = Infinity;
+            container.querySelectorAll('.obs-alert').forEach(el => {
+                if (el.dataset.leaving || el.offsetParent === null) return;
+                const r = el.getBoundingClientRect();
+                if (r.bottom > top + 1 && r.top < bt) { bt = r.top; best = el; }
+            });
+            return best;
         }
 
         // --- Pausa de scroll: aviso de "nuevas arriba" mientras leés ---

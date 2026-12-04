@@ -2799,7 +2799,7 @@ document.addEventListener('DOMContentLoaded', () => {
         saveDonationsToStorage();
         render();
         if (test) showToast(on ? `${escapeHTML(item.nick)} bloqueado solo en la prueba (se borra con las pruebas)` : `${escapeHTML(item.nick)} desbloqueado (prueba)`, 'info');
-        else showToast(on ? `${escapeHTML(item.nick)} bloqueado${hidden ? ` (${hidden} pendiente${hidden > 1 ? 's' : ''} pasaron a Leídos)` : ''}. Se desbloquea en Opciones → Filtros.`
+        else showToast(on ? `${escapeHTML(item.nick)} bloqueado${hidden ? ` (${hidden} pendiente${hidden > 1 ? 's' : ''} pasaron a Leídos)` : ''}. Para desbloquearlo: Opciones → Filtros → Usuarios bloqueados.`
                      : `${escapeHTML(item.nick)} desbloqueado`, 'info');
     }
 
@@ -2831,6 +2831,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <button type="button" class="um-btn${blk ? '' : ' danger'}" id="um-block"><i class="fa-solid fa-user-slash"></i> ${blk ? 'Desbloquear' : 'Bloquear'}</button>`;
         if (menu.parentElement !== document.body) document.body.appendChild(menu);
         menu.classList.remove('hidden');
+        window.__umOpenedAt = Date.now();
         setUiFreeze(true);
         const r = anchor.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
         menu.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px';
@@ -2852,7 +2853,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const fb = $('um-filter');
         if (fb) fb.addEventListener('click', () => { els.inputSearch.value = item.nick; state.filter.search = item.nick; render(); closeUserMenu(); els.inputSearch.focus(); });
         const bb = $('um-block');
-        if (bb) bb.addEventListener('click', () => { toggleBlockUser(item.nick, test); closeUserMenu(); });
+        if (bb) bb.addEventListener('click', (e) => {
+            e.stopPropagation();
+            // Bloquear pide confirmación: primer toque avisa, segundo toque bloquea (desbloquear no la pide)
+            if (!blk && bb.dataset.sure !== '1') {
+                bb.dataset.sure = '1';
+                bb.classList.add('confirm');
+                bb.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> ¿Seguro? Tocá de nuevo para bloquear';
+                setTimeout(() => { if (bb.isConnected && bb.dataset.sure === '1') { bb.dataset.sure = ''; bb.classList.remove('confirm'); bb.innerHTML = '<i class="fa-solid fa-user-slash"></i> Bloquear'; } }, 4000);
+                return;
+            }
+            toggleBlockUser(item.nick, test); closeUserMenu();
+        });
         const ub = $('um-big');
         if (ub) ub.addEventListener('click', () => { closeUserMenu(); window.openFocusModal(item.id); });
         const us = $('um-save');
@@ -2985,7 +2997,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (state.overlayWindow && !state.overlayWindow.closed) try { state.overlayWindow.postMessage(m, '*'); } catch (e) {}
         } else if (event.data && event.data.type === 'EMBED_SCROLL' && event.source === embedWin()) {
             // Donde te desplazás en la lista es donde se ve en el directo
-            closeUserMenu(); // si bajás la lista, el menú de una tarjeta ya no queda al lado de ella
+            if (Date.now() - (window.__umOpenedAt || 0) > 400) closeUserMenu(); // si bajás la lista, el menú de una tarjeta ya no queda al lado de ella
             const m = { type: 'SCROLL_TO', id: typeof event.data.id === 'string' ? event.data.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : '', frac: Math.max(0, Math.min(1, Number(event.data.frac) || 0)), top: !!event.data.top };
             obsWsSend(m);
             if (state.overlayWindow && !state.overlayWindow.closed) try { state.overlayWindow.postMessage(m, '*'); } catch (e) {}
@@ -9128,7 +9140,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ---- Modo experto ----
     var EXIT_TYPES = ['fade', 'dissolve', 'explode', 'back', 'slide', 'fall', 'spin', 'burn', 'pixel', 'float'];
-    const ADV_PANES = ['pantalla', 'filtros', 'datos', 'reset'];
+    const ADV_PANES = ['pantalla', 'datos', 'reset']; // Filtros queda siempre a la vista (ahí se desbloquean usuarios)
     const ADV_IDS = ['cfg-panel-card-color', 'cfg-panel-card-alpha', 'cfg-panel-pstyle', 'cfg-panel-head',
         'cfg-obs-card-color', 'cfg-obs-card-alpha', 'cfg-obs-textshadow', 'cfg-obs-hide-message', 'cfg-obs-accum',
         'cfg-obs-bg-front', 'cfg-big-sound-enabled'];

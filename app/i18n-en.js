@@ -1446,6 +1446,8 @@ window.SD_I18N_EN = {
     'Quitar de guardadas': 'Remove from saved',
     'Mostrar tu mouse en el directo': 'Show your mouse on stream',
     'Cuando pasás el mouse por la lista, tu público ve una flechita en el mismo lugar (sobre la misma tarjeta). Fuera de la lista no se ve.': 'When you move your mouse over the list, your audience sees a little arrow in the same place (over the same card). Outside the list it isn\'t shown.',
+    '¿Seguro? Tocá de nuevo para bloquear': 'Sure? Tap again to block',
+    '{} bloqueado{}. Para desbloquearlo: Opciones → Filtros → Usuarios bloqueados.': '{} blocked{}. To unblock: Settings → Filters → Blocked users.',
     'Modo experto': 'Expert mode', 'Muestra todas las opciones (filtros, destacar, transparencias, efectos…)': 'Shows every option (filters, highlight, transparency, effects…)',
     'Tenés ajustes avanzados funcionando:': 'You have advanced settings running:', 'Siguen activos aunque no se vean.': 'They stay on even if hidden.', 'Ver todo': 'Show all',
     'Primeros pasos': 'First steps', 'Tres pasos y queda lista para tu directo.': 'Three steps and it is ready for your stream.',
