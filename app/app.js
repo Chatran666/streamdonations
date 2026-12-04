@@ -1568,7 +1568,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (statWrap) {
             statWrap.innerHTML = '';
             platformStatEls = {};
-            statsSqueeze = false; { const sc = document.querySelector('.stats-container'); if (sc) sc.classList.remove('stats-squeeze'); }
+            statsSqueeze = false; statsCountOnly = false; { const sc = document.querySelector('.stats-container'); if (sc) sc.classList.remove('stats-squeeze'); }
             en.forEach(k => {
                 const info = PLATFORMS[k];
                 const card = document.createElement('div');
@@ -1673,6 +1673,22 @@ document.addEventListener('DOMContentLoaded', () => {
     function blockedSet() {
         return new Set(String(state.settings.blockedUsers || '').split(/\n+/).map(nickKey).filter(Boolean));
     }
+    // Lista de bloqueados con botón "Desbloquear" (se aplica al toque, sin "Guardar cambios")
+    function renderBlockedList() {
+        const box = document.getElementById('blocked-list'), ta = document.getElementById('cfg-blocked-users');
+        if (!box || !ta) return;
+        const names = ta.value.split(/\n+/).map(x => x.trim()).filter(Boolean);
+        box.innerHTML = names.length
+            ? names.map((n, i) => `<span class="blocked-chip"><i class="fa-solid fa-user-slash"></i> <span>${escapeHTML(n)}</span><button type="button" class="btn btn-sm btn-outline" data-unblock="${i}"><i class="fa-solid fa-unlock"></i> Desbloquear</button></span>`).join('')
+            : '<small class="blocked-empty">No bloqueaste a nadie.</small>';
+        box.querySelectorAll('[data-unblock]').forEach(b => b.addEventListener('click', () => {
+            const nick = names[+b.dataset.unblock]; if (!nick) return;
+            if (isBlocked(nick)) toggleBlockUser(nick, false); else { state.settings.blockedUsers = names.filter((x, j) => j !== +b.dataset.unblock).join('\n'); persistSettings(); }
+            ta.value = String(state.settings.blockedUsers || '');
+            renderBlockedList();
+        }));
+    }
+    { const ta = document.getElementById('cfg-blocked-users'); if (ta) ta.addEventListener('input', () => { clearTimeout(ta._t); ta._t = setTimeout(renderBlockedList, 300); }); }
     function isBlocked(nick, test) { const k = nickKey(nick); return !!k && (test ? testBox.blocked.has(k) : blockedSet().has(k)); }
     function setBlocked(nick, on) {
         const k = nickKey(nick);
@@ -2628,7 +2644,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btns.forEach(b => { move(b); new MutationObserver(() => move(b)).observe(b, { attributes: true, attributeFilter: ['title'] }); });
     })();
     // Si los contadores de arriba no entran en una fila (por ejemplo 5 plataformas en 1366 px), se achican
-    var statsSqueeze = false;
+    var statsSqueeze = false, statsCountOnly = false;
     function fitStatsRow() {
         const c = document.querySelector('.stats-container');
         if (!c || statsSqueeze) return;
@@ -2640,7 +2656,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (window.ResizeObserver) { const sc0 = document.querySelector('.stats-container'); if (sc0) new ResizeObserver(() => requestAnimationFrame(fitStatsRow)).observe(sc0); }
     { let rzs = 0; window.addEventListener('resize', () => { clearTimeout(rzs); rzs = setTimeout(() => {
         const c = document.querySelector('.stats-container'); if (!c) return;
-        statsSqueeze = false; c.classList.remove('stats-squeeze'); updateStats();
+        statsSqueeze = false; statsCountOnly = false; c.classList.remove('stats-squeeze'); updateStats();
     }, 200); }); }
     function updateStats() {
         const real = state.donations.filter(d => !d.isTest);
@@ -2661,8 +2677,14 @@ document.addEventListener('DOMContentLoaded', () => {
         // En modo compacto queda solo el número (y el monto si se muestran montos); el nombre va en el globito
         // Ventana angosta: también queda solo el número, para que entren en una fila
         const compact = state.settings.statsMode === 'compact' || window.innerWidth <= 1240 || statsSqueeze;
+        // Montos muy grandes en los contadores chicos: "$111,3 M" (el monto completo queda en el globito)
+        const shortMoney = s => String(s).replace(/\d[\d.,]*\d|\d/g, m => {
+            const n = parseFloat(m.replace(/[.,](?=\d{3}(?!\d))/g, '').replace(',', '.'));
+            if (!isFinite(n) || n < 1e6) return m;
+            return (n >= 1e9 ? (n / 1e9).toFixed(1) + ' B' : (n / 1e6).toFixed(1) + ' M').replace('.', ',').replace(',0 ', ' ');
+        });
         const statText = list => compact
-            ? (state.showAmounts ? `${pending(list)} · ${money(list)}` : `${pending(list)}`)
+            ? (state.showAmounts && !statsCountOnly ? `${pending(list)} · ${shortMoney(money(list))}` : `${pending(list)}`)
             : (state.showAmounts ? `${pending(list)} pend. · ${money(list)}${tag}` : `${pending(list)} mensajes`);
         els.totalAmount.textContent = statText(state.donations);
         activePlatforms().forEach(k => {
@@ -2675,7 +2697,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const l = c.querySelector('.stat-label'), v = c.querySelector('.stat-value');
             c.title = l && v ? l.textContent.trim() + ': ' + v.textContent : '';
         });
+        // El globito lleva el monto completo
+        if (compact && state.showAmounts) {
+            const full = (el, list) => { const card = el && el.closest('.stat-card'); if (card) { const l = card.querySelector('.stat-label'); card.title = (l ? l.textContent.trim() + ': ' : '') + `${pending(list)} pendientes · ${money(list)}`; } };
+            full(els.totalAmount, state.donations);
+            activePlatforms().forEach(k => full(platformStatEls[k], state.donations.filter(d => platformKey(d.platform) === k)));
+        }
         fitStatsRow();
+        // Si ni así entran, queda solo la cantidad (el monto completo sigue en el globito)
+        if (compact && state.showAmounts && !statsCountOnly) {
+            const cut = Array.from(document.querySelectorAll('.stats-container .stat-card .stat-value')).some(v => v.offsetParent && v.scrollWidth > v.clientWidth + 1);
+            if (cut) { statsCountOnly = true; updateStats(); return; }
+        }
 
         const top = topDonors(base, 1)[0];
         if (top) {
@@ -2719,6 +2752,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const bb = $('btn-focus-block');
         if (bb) {
+            if (bb.dataset.sure === '1' && bb.dataset.orig) { bb.innerHTML = bb.dataset.orig; bb.dataset.sure = ''; bb.classList.remove('confirm'); }
             const blk = isBlocked(item.nick, item.isTest);
             bb.querySelector('span').textContent = blk ? 'Desbloquear' : 'Bloquear';
             bb.classList.toggle('is-blocked', blk);
@@ -2775,9 +2809,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (rb) { els.focusNick.insertAdjacentHTML('afterend', rb); els.focusNick.nextElementSibling.id = 'focus-rank'; }
     });
 
-    $('btn-focus-block').addEventListener('click', () => {
+    $('btn-focus-block').addEventListener('click', (e) => {
         const item = state.donations.find(d => d.id === state.activeFocusId);
         if (!item) return;
+        // Bloquear pide un segundo toque (desbloquear no)
+        if (!isBlocked(item.nick, item.isTest) && !confirmTwice(e.currentTarget, '¿Seguro? Tocá de nuevo para bloquear')) return;
         toggleBlockUser(item.nick, item.isTest);
         window.closeFocusModal();
     });
@@ -3019,6 +3055,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } else if (event.data && event.data.type === 'OBS_STEP') {
             // La que destacaste con la rueda en la ventana "Modo OBS": también en el directo
+            if (state.settings.readMode !== true) return; // sin modo lectura no se destaca ninguna
             const id = typeof event.data.id === 'string' ? event.data.id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : null;
             obsWsSend({ type: 'FOCUS_ALERT', id: id || null });
             overlayPost({ type: 'FOCUS_ALERT', id: id || null }); // la vista y la ventana muestran el mismo resaltado que el directo
@@ -3272,10 +3309,11 @@ document.addEventListener('DOMContentLoaded', () => {
         toast.innerHTML = `<i class="fa-solid fa-circle-info"></i> <span>${message}</span>`;
         
         els.toastContainer.appendChild(toast);
+        while (els.toastContainer.children.length > 2) els.toastContainer.firstElementChild.remove(); // nunca más de 2 a la vez
         
         setTimeout(() => {
             toast.style.opacity = '0';
-            toast.style.transform = 'translateY(-10px)';
+            toast.style.transform = 'translateY(10px)';
             setTimeout(() => toast.remove(), 300);
         }, 3500);
     }
@@ -4013,6 +4051,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const bar = $('sync-paused-bar'); if (!bar) return;
         const pv = personalView();
         bar.classList.toggle('hidden', !pv);
+        { const t = $('col-unified-title'); if (t) t.textContent = state.showOnlySaved ? 'Guardadas' : state.showOnlyRead ? 'Leídas' : (state.filter.search || '').trim() ? 'Resultados de la búsqueda' : 'Todas las donaciones'; }
         if (pv) {
             const what = state.showOnlySaved ? 'tus guardadas' : state.showOnlyRead ? 'las leídas' : 'la búsqueda';
             bar.querySelector('span').innerHTML = `<strong>${what === 'la búsqueda' ? 'Estás buscando' : 'Estás viendo ' + what}</strong>: esta lista la ves solo vos, OBS no cambia. Si tildás o eliminás una, igual se va del directo.`;
@@ -4157,12 +4196,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 els.btnToggleReadView.classList.add('active-archive');
                 if (els.readViewIcon) els.readViewIcon.className = 'fa-solid fa-inbox';
                 if (els.readViewText) els.readViewText.textContent = 'Ver pendientes';
-                showToast('Mostrando las donaciones leídas', 'info');
             } else {
                 els.btnToggleReadView.classList.remove('active-archive');
                 if (els.readViewIcon) els.readViewIcon.className = 'fa-solid fa-box-archive';
                 if (els.readViewText) els.readViewText.textContent = 'Leídas';
-                showToast('Mostrando las donaciones pendientes', 'info');
             }
             render();
         });
@@ -4187,7 +4224,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (els.readViewText) els.readViewText.textContent = 'Leídas';
             }
             setSavedView(on);
-            showToast(on ? 'Mostrando las donaciones guardadas' : 'Mostrando las donaciones pendientes', 'info');
             render();
         });
     }
@@ -4286,15 +4322,26 @@ document.addEventListener('DOMContentLoaded', () => {
     // (El interruptor del simulador se aplica al tocar "Guardar cambios", como el resto de las opciones)
 
     // Clear & Mark Read Buttons
+    // Acciones masivas: piden un segundo toque (un click de más en pleno directo borraba toda la fila)
+    function confirmTwice(btn, text) {
+        if (btn.dataset.sure === '1') { btn.dataset.sure = ''; btn.classList.remove('confirm'); if (btn.dataset.orig) btn.innerHTML = btn.dataset.orig; return true; }
+        btn.dataset.orig = btn.innerHTML; btn.dataset.sure = '1'; btn.classList.add('confirm');
+        btn.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> ' + escapeHTML(text);
+        clearTimeout(btn._sureT);
+        btn._sureT = setTimeout(() => { if (btn.dataset.sure === '1') { btn.dataset.sure = ''; btn.classList.remove('confirm'); btn.innerHTML = btn.dataset.orig; } }, 4000);
+        return false;
+    }
     els.btnMarkAllRead.addEventListener('click', () => {
         if (!state.showOnlyRead) {
-            const unread = state.donations.filter(d => !d.isRead && (!state.showOnlySaved || d.saved));
+            // Solo las que estás viendo (respeta el filtro de plataforma)
+            const pf = state.filter.platform || 'all';
+            const unread = state.donations.filter(d => !d.isRead && !d.blocked && (!state.showOnlySaved || d.saved) && (pf === 'all' || platformKey(d.platform) === pf));
             if (unread.length === 0) {
                 showToast('No hay chats pendientes para marcar', 'info');
                 return;
             }
-            unread.forEach(d => d.isRead = true);
-            dismissOverlayAlert('all');
+            if (!confirmTwice(els.btnMarkAllRead, `¿Marcar ${unread.length} como leídas? Tocá de nuevo`)) return;
+            unread.forEach(d => { d.isRead = true; dismissOverlayAlert(d.id); });
             saveDonationsToStorage();
             render();
             showToast(`Se marcaron ${unread.length} chats como leídos y archivados`, 'success');
@@ -4304,6 +4351,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 showToast('No hay chats leídos en el historial', 'info');
                 return;
             }
+            if (!confirmTwice(els.btnMarkAllRead, `¿Volver ${read.length} a pendientes? Tocá de nuevo`)) return;
             read.forEach(d => d.isRead = false);
             saveDonationsToStorage();
             render();
@@ -5473,6 +5521,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('cfg-censor-tts').checked = st.censorTts !== false;
         $('cfg-censor-panel').checked = !!st.censorPanel;
         $('cfg-blocked-users').value = st.blockedUsers || '';
+        renderBlockedList();
         $('cfg-censor-test').value = '';
         $('cfg-censor-result').innerHTML = '&nbsp;';
         $('cfg-tts-links').value = st.ttsLinkMode || 'domain';
@@ -6096,7 +6145,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Flechas y Enter: moverse por la lista y abrir la destacada (también se ve en el directo)
             const focusOpen = !els.modalFocus.classList.contains('hidden');
             const nav = { ArrowDown: 'down', ArrowUp: 'up', Enter: 'open' }[e.key];
-            if (nav && !focusOpen && !personalView() && embedWin()) {
+            if (nav && !focusOpen && !personalView() && embedWin() && state.settings.readMode === true) { // solo en modo lectura (sin él, las flechas mueven la lista)
                 if (nav === 'open' && e.target && e.target.closest && e.target.closest('button, a')) return;
                 e.preventDefault();
                 embedWin().postMessage({ type: 'EMBED_KEY', key: nav }, '*');
@@ -6121,7 +6170,7 @@ document.addEventListener('DOMContentLoaded', () => {
         else if (k === 'mark') {
             const id = state.activeFocusId;
             if (id) { window.toggleReadState(id); window.closeFocusModal(); }
-            else if (embedWin() && !personalView()) embedWin().postMessage({ type: 'EMBED_KEY', key: 'mark' }, '*'); // la destacada en la lista
+            else if (embedWin() && !personalView() && state.settings.readMode === true) embedWin().postMessage({ type: 'EMBED_KEY', key: 'mark' }, '*'); // la destacada en la lista
             else showToast('Abrí una donación (o usá Espacio) para marcarla con M', 'info');
         } else if (k === 'stop') {
             stopAllSpeech(); if (typeof stopLocalSpeech === 'function') stopLocalSpeech();

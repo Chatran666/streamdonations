@@ -278,7 +278,7 @@
             <div class="feed-column unified-column hidden" id="col-unified">
                 <div class="column-header">
                     <div class="column-title">
-                        <i class="fa-solid fa-stream"></i> Todas las donaciones
+                        <i class="fa-solid fa-stream"></i> <span id="col-unified-title">Todas las donaciones</span>
                         <span class="count-badge" id="badge-count-unified">0</span>
                     </div>
                     <button class="btn-ghost btn-header-action" id="btn-mark-unified-read" title="Marcar todos los chats como leídos">
@@ -734,7 +734,7 @@
                         <p class="pane-desc">Qué donaciones se muestran, cuáles se leen en voz alta y qué palabras o personas se tapan.</p>
                         <div class="pane-subtitle"><i class="fa-solid fa-hourglass-half"></i> Retraso</div>
                         <label class="setting-row toggle-row">
-                            <div><strong>Retraso antes de mostrar en OBS</strong><small>Cada donación aparece primero en tu panel y sale en OBS (con sonido y voz) unos segundos después, así podés descartarla antes de que la vea tu audiencia.</small></div>
+                            <div><strong>Retraso antes de mostrar en OBS</strong><small>Cada donación aparece primero en una franja "En espera" que solo ves vos y sale en la lista y en OBS (con sonido y voz) unos segundos después, así podés descartarla antes de que la vea tu audiencia.</small></div>
                             <span class="toggle-switch"><input type="checkbox" id="cfg-obs-delay-on"><span class="toggle-slider"></span></span>
                         </label>
                         <div class="setting-row" id="row-obs-delay">
@@ -748,7 +748,7 @@
                         </div>
                         <div class="sub-pane" data-sub="montos">
 
-                        <p class="pane-desc">Elegí desde qué monto se muestra y se lee cada donación. Dejá en 0 para que no haya mínimo. Los montos son en pesos.</p>
+                        <p class="pane-desc">Elegí desde qué monto se muestra y se lee cada donación. Dejá en 0 para que no haya mínimo. Los montos son en tu moneda (Opciones → Programa).</p>
 
                         <div class="min-card hidden">
                             <div class="min-card-icon"><i class="fa-solid fa-table-columns"></i></div>
@@ -813,6 +813,7 @@
                         <div class="sub-pane hidden" data-sub="bloqueados">
                         <div class="pane-subtitle"><i class="fa-solid fa-user-slash"></i> Usuarios bloqueados</div>
                         <div class="form-group">
+                            <div class="blocked-list" id="blocked-list" aria-live="polite"></div>
                             <label for="cfg-blocked-users">Un nombre por línea, tal como aparece en la donación</label>
                             <textarea id="cfg-blocked-users" rows="4" spellcheck="false" placeholder="NombreDelUsuario"></textarea>
                             <small>Sus donaciones no suenan, no se leen, no van a OBS ni quedan pendientes: van directo a "Leídos" con la marca BLOQUEADO (la plata igual suma en los totales). También podés bloquear a alguien desde su donación en grande.</small>
@@ -1106,8 +1107,8 @@
                         </label>
                         <div class="shortcuts-table">
                             <div class="sc-head"><span>Qué hace</span><span><i class="fa-solid fa-window-maximize"></i> Con la app al frente</span><span class="tauri-only"><i class="fa-solid fa-gamepad"></i> Desde cualquier lado</span></div>
-                            <div class="sc-row"><span>Destacar la de abajo / la de arriba (también en el directo)</span><span><kbd>↓</kbd> <kbd>↑</kbd></span><span class="tauri-only">—</span></div>
-                            <div class="sc-row"><span>Abrir en grande la destacada</span><span><kbd>Enter</kbd></span><span class="tauri-only">—</span></div>
+                            <div class="sc-row"><span>Modo lectura: destacar la de abajo / la de arriba</span><span><kbd>↓</kbd> <kbd>↑</kbd></span><span class="tauri-only">—</span></div>
+                            <div class="sc-row"><span>Modo lectura: abrir en grande la destacada</span><span><kbd>Enter</kbd></span><span class="tauri-only">—</span></div>
                             <div class="sc-row"><span>Leer la siguiente pendiente</span><span><kbd>Espacio</kbd></span><span class="tauri-only"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></span></div>
                             <div class="sc-row"><span>Repetir la última</span><span><kbd>R</kbd></span><span class="tauri-only"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd></span></div>
                             <div class="sc-row"><span>Marcar como leída la abierta o la destacada</span><span><kbd>M</kbd></span><span class="tauri-only"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd></span></div>
@@ -1688,7 +1689,7 @@
                     <!-- OBS -->
                     <section class="settings-pane" data-pane="obs">
                         <h3 class="pane-title">OBS</h3>
-                        <p class="pane-desc">Cómo llegan las donaciones a OBS, las herramientas de la ventana "Modo OBS", cuánto dura cada alerta y los links. Todo lo que es apariencia está en la sección <strong>Diseño</strong>.</p>
+                        <p class="pane-desc">Cómo llegan las donaciones a OBS, cuánto dura cada alerta en pantalla y los links. Todo lo que es apariencia está en la sección <strong>Diseño</strong>.</p>
 
                         <div class="pane-subtitle"><i class="fa-solid fa-plug"></i> Cómo llevar las donaciones a OBS</div>
                         <p class="pane-note">Elegí una de estas tres formas y tocala para ver los pasos. Con una sola alcanza.</p>
@@ -1711,6 +1712,7 @@
                                 <small>La app agrega la fuente sola. Hay que activar el WebSocket en OBS y poner su contraseña.</small>
                             </button>
                         </div>
+                        <p class="pane-note twitch-note"><i class="fa-brands fa-twitch"></i> <strong>Si transmitís en Twitch:</strong> desde junio de 2025 Twitch no permite mostrar en pantalla chats ni donaciones de otras plataformas (YouTube, Kick) mientras estás en Twitch; las podés leer en voz alta. Para estar tranquilo, en la barra de arriba elegí <strong>Origen: Solo Twitch</strong> mientras estés ahí.</p>
 
 
 
@@ -1823,7 +1825,7 @@
                             </div>
 
                             <label class="setting-row toggle-row">
-                                <div><strong>Mostrar la meta en la ventana de OBS</strong><small>Aparece arriba de las alertas.</small></div>
+                                <div><strong>Mostrar la meta en OBS</strong><small>Aparece arriba de las donaciones, en la lista y en el directo.</small></div>
                                 <span class="toggle-switch"><input type="checkbox" id="cfg-goal-obs"><span class="toggle-slider"></span></span>
                             </label>
 

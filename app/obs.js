@@ -228,14 +228,16 @@
             }
             alerts.forEach(a => a.classList.toggle('filtered-out', (active !== 'all' && (a.dataset.platform || 'ceneka') !== active) || (minVal > 0 && a.dataset.val !== undefined && a.dataset.val !== '' && Number(a.dataset.val) < minVal)));
             currentActive = active;
-            container.style.flexDirection = sortOld && !amtSort ? 'column-reverse' : 'column';
+            // Siempre de arriba hacia abajo; el orden se da con "order" (column-reverse rompía el desplazamiento y el seguimiento del directo)
+            container.style.flexDirection = 'column';
             applyPin();
             // Orden por monto: cada tarjeta toma su lugar (las de monto desconocido, al final)
             if (amtSort) {
                 const v = a => a.dataset.val === undefined || a.dataset.val === '' ? null : Number(a.dataset.val);
                 allAlerts.slice().sort((x, y) => { const a = v(x), b = v(y); if (a === null) return 1; if (b === null) return -1; return amtSort === 'highest' ? b - a : a - b; })
                     .forEach((el, i) => { el.style.order = String(i); });
-            } else allAlerts.forEach(el => { el.style.order = ''; });
+            } else if (sortOld) allAlerts.slice().reverse().forEach((el, i) => { el.style.order = String(i); }); // más antiguas arriba
+            else allAlerts.forEach(el => { el.style.order = ''; });
             const arrow = amtSort ? (amtSort === 'highest' ? '<span class="sort-arrow" title="Mayor monto primero">$▼</span>' : '<span class="sort-arrow" title="Menor monto primero">$▲</span>')
                 : sortOld ? '<span class="sort-arrow" title="Más antiguas primero">▲</span>' : '<span class="sort-arrow" title="Más nuevas primero">▼</span>';
             if (bar) {
@@ -344,7 +346,7 @@
             const newest = Array.from(container.children).find(x => x.classList.contains('obs-alert'));
             if (ts && newest && Number(newest.dataset.ts || 0) > ts) { if (older) container.insertBefore(alertEl, older); else container.appendChild(alertEl); }
             else container.prepend(alertEl);
-            if (amtSort) applyFilter(); // que ocupe su lugar por monto ya mismo
+            if (amtSort || sortOld) applyFilter(); // que ocupe su lugar (por monto o por antigüedad) ya mismo
             updateAlertCounter();
             if (scrollArea && anchor) {
                 const dy = anchor.getBoundingClientRect().top - aTop;
@@ -1147,8 +1149,8 @@
         // En el orden en que se ven (con "más antiguas primero" o por monto, el orden en pantalla no es el del HTML)
         function stepCards(keep) {
             const list = Array.from(container.querySelectorAll('.obs-alert')).filter(el => (el === keep || !el.dataset.leaving) && el.offsetParent !== null);
-            if (amtSort) return list.sort((a, b) => (Number(a.style.order) || 0) - (Number(b.style.order) || 0));
-            return sortOld ? list.reverse() : list;
+            if (amtSort || sortOld) return list.sort((a, b) => (Number(a.style.order) || 0) - (Number(b.style.order) || 0));
+            return list;
         }
         function stepFocus(el, noScroll) {
             container.querySelectorAll('.obs-alert.step-focus').forEach(x => x.classList.remove('step-focus'));
@@ -1308,7 +1310,7 @@
             // Con el foco dentro de la vista: flechas y Enter acá; el resto de las teclas, a la app
             window.addEventListener('keydown', (e) => {
                 if (e.ctrlKey || e.metaKey || e.altKey) return;
-                const nav = { ArrowDown: 'down', ArrowUp: 'up', Enter: 'open' }[e.key];
+                const nav = STEP ? { ArrowDown: 'down', ArrowUp: 'up', Enter: 'open' }[e.key] : null; // sin modo lectura las flechas mueven la lista
                 if (nav) { if (nav === 'open' && e.target.closest && e.target.closest('button, a')) return; e.preventDefault(); if (PANEL_WIN) PANEL_WIN.postMessage({ type: 'EMBED_HOTKEY', key: e.key, code: e.code }, '*'); return; }
                 if (e.key === ' ' || e.key === 'Escape' || /^[a-zA-Z]$/.test(e.key)) { if (e.key === ' ') e.preventDefault(); if (PANEL_WIN) PANEL_WIN.postMessage({ type: 'EMBED_HOTKEY', key: e.key, code: e.code }, '*'); }
             });

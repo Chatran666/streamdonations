@@ -1047,10 +1047,10 @@ body {
 /* Toast Notifications */
 .toast-container {
     position: fixed;
-    top: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-    align-items: center;
+    bottom: 12px;
+    left: 12px;
+    max-width: min(340px, calc(100vw - 24px));
+    align-items: flex-start;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -1077,7 +1077,7 @@ body {
 }
 
 @keyframes toastIn {
-    from { opacity: 0; transform: translateY(-10px); }
+    from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: translateY(0); }
 }
 
@@ -3204,7 +3204,7 @@ select option, select optgroup { background-color: var(--modal-bg, #121722); col
     .stat-label { display: none; }
     .stat-value { white-space: nowrap; }
 }
-@media (max-width: 960px) { .stats-container { order: 3; flex-basis: 100%; } }
+@media (max-width: 1100px) { .stats-container { order: 3; flex-basis: 100%; } }
 
 /* "Recomendado": verde y con un brillo suave que respira */
 .pill-rec { animation: rec-breathe 2.6s ease-in-out infinite; }
@@ -3618,4 +3618,19 @@ html:root.cd-ms.cd-ms .donation-card .card-message { zoom: var(--cd-ms); }
 #oa-save.is-saved { color: #F59E0B; border-color: rgba(245,158,11,.6); }
 .um-sep { border: 0; border-top: 1px solid var(--border-color, rgba(255,255,255,.1)); margin: 6px 0; }
 
-.um-btn.confirm { background: rgba(239, 68, 68, .18); border-color: #EF4444; color: #FCA5A5; }
+.um-btn.confirm, .btn.confirm { background: rgba(239, 68, 68, .18); border-color: #EF4444; color: #FCA5A5; }
+
+/* Contadores de arriba: nunca se pisan entre sí (si no entra el texto, se corta con "…") */
+.stat-card { overflow: hidden; }
+.stat-data { min-width: 0; }
+.stat-value { overflow: hidden; text-overflow: ellipsis; }
+
+/* Usuarios bloqueados: lista con "Desbloquear" */
+.blocked-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.blocked-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border-radius: 10px; border: 1px solid rgba(239, 68, 68, .35); background: rgba(239, 68, 68, .08); font-size: .85rem; max-width: 100%; }
+.blocked-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.blocked-chip > i { color: #F87171; }
+.blocked-empty { color: var(--text-muted); }
+
+.twitch-note { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(145, 70, 255, .35); background: rgba(145, 70, 255, .08); }
+.twitch-note > i { color: #9146FF; }
