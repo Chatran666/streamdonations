@@ -1,3 +1,7 @@
+Novedades de la 1.0.5:
+- Con un menú o "Ver en grande" abierto, la lista ya no se mueve: las donaciones nuevas entran al cerrar.
+- Corrección de errores y mejoras.
+
 Novedades de la 1.0.4:
 - Tu mouse se ve en el directo cuando pasás por la lista (se puede apagar en modo experto).
 - Corrección de errores y mejoras.
