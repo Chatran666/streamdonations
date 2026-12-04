@@ -1,5 +1,3 @@
-Novedades de la 1.0.3:
-- Lista más simple: se respeta el orden elegido y el directo sigue lo que vos desplazás.
-- Botón ⋯ en cada tarjeta para guardar, ver en grande o ver el usuario (solo vos).
-- Opción para mostrar tu mouse en el directo (modo experto).
+Novedades de la 1.0.4:
+- Tu mouse se ve en el directo cuando pasás por la lista (se puede apagar en modo experto).
 - Corrección de errores y mejoras.
