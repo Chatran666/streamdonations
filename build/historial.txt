@@ -1,3 +1,9 @@
+Novedades de la 1.0.6:
+- La lista ya no se mueve cuando entran donaciones, y el directo sigue bien tu desplazamiento.
+- "Marcar todo como leído" y "Bloquear" piden confirmación; los bloqueados se desbloquean desde una lista en Opciones → Filtros.
+- Contadores de arriba más prolijos y avisos más chicos que no tapan nada.
+- Corrección de errores y mejoras.
+
 Novedades de la 1.0.5:
 - Con un menú o "Ver en grande" abierto, la lista ya no se mueve: las donaciones nuevas entran al cerrar.
 - Corrección de errores y mejoras.
