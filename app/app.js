@@ -1702,8 +1702,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!force && !censorOn(where)) return text;
         const re = censorRegex();
         if (!re) return text;
+        // Para buscar: sin letras invisibles metidas en medio de una palabra ("bo\u200Bludo") y con las letras cirílicas o
+        // griegas que se ven igual pasadas a las nuestras ("вoludo"). Se tapa sobre el texto original (mismo largo).
+        const src = String(text).replace(/(\p{L})[\u00AD\u180E\u200B-\u200D\u2060-\u2064\uFEFF]+(?=\p{L})/gu, '$1');
+        const look = src.replace(/[\u0370-\u04FF]/g, c => { const l = NICK_HOMO[c.toLowerCase()]; return l ? (c === c.toLowerCase() ? l : l.toUpperCase()) : c; });
         re.lastIndex = 0;
-        return String(text).replace(re, m => where === 'tts' ? ' ' : '*'.repeat(Math.min(12, Math.max(3, [...m].length))));
+        let out = '', last = 0, m;
+        while ((m = re.exec(look))) {
+            if (!m[0].length) { re.lastIndex++; continue; }
+            out += src.slice(last, m.index) + (where === 'tts' ? ' ' : '*'.repeat(Math.min(12, Math.max(3, [...m[0]].length))));
+            last = m.index + m[0].length;
+        }
+        return out + src.slice(last);
     }
     // Clave para comparar nombres: ignora mayúsculas, espacios, "@", letras invisibles (\u200B…) y las letras
     // cirílicas o griegas que se ven igual que las nuestras (así un bloqueado no vuelve con "Troll123\u200B" o "Тroll123")
@@ -2430,8 +2440,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // o solo el número en texto plano: 1.5.2
     // GitHub publica este archivo solo cada vez que sale una versión nueva (ver .github/workflows/publicar.yml)
     const UPDATE_URL = 'https://raw.githubusercontent.com/Chatran666/streamdonations/actualizaciones/latest.json';
-    // Respaldo: el archivo que se editaba a mano antes
-    const UPDATE_URL_FALLBACK = 'https://gist.githubusercontent.com/Chatran666/c83c5045378146750cc3e0538e5078da/raw/versionStreamDonations.json';
     const DOWNLOAD_PAGE = 'https://github.com/Chatran666/streamdonations/releases/latest';
 
     function versionParts(v) { return String(v || '0').trim().replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0).concat([0, 0, 0]).slice(0, 3); }
@@ -2565,8 +2573,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function checkForUpdate() {
         if (!UPDATE_URL) return;
+        // Solo el archivo que publica el proyecto (ya no el respaldo viejo que se editaba a mano: una puerta menos)
         fetchVersionFile(UPDATE_URL)
-            .catch(() => fetchVersionFile(UPDATE_URL_FALLBACK))
             .then(txt => {
                 let info;
                 try { info = JSON.parse(txt); } catch (e) { info = { version: txt.trim().split(/\s+/)[0] }; }
