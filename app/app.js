@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // (letras con decenas de tildes apiladas: se dejan 2 como máximo) y sin espacios de sobra en los bordes
     function cleanDonorText(v) {
         return String(v == null ? '' : v)
+            .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '') // caracteres de control (pitidos, colores de consola)
             .replace(/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g, '')
             .replace(/([\u0300-\u036F\u0483-\u0489\u1AB0-\u1AFF\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]{2})[\u0300-\u036F\u0483-\u0489\u1AB0-\u1AFF\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]+/g, '$1')
             .trim();
@@ -25,13 +26,14 @@ document.addEventListener('DOMContentLoaded', () => {
     function firstGrapheme(t) {
         t = String(t || '').trim();
         if (!t) return 'A';
-        try { if (window.Intl && Intl.Segmenter) { const it = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(t)[Symbol.iterator]().next(); if (it.value) return it.value.segment.toUpperCase(); } } catch (e) {}
+        try { if (window.Intl && Intl.Segmenter) { const seg = firstGrapheme.seg || (firstGrapheme.seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' })); const it = seg.segment(t)[Symbol.iterator]().next(); if (it.value) return it.value.segment.toUpperCase(); } } catch (e) {}
         return Array.from(t)[0].toUpperCase();
     }
     function safeDonation(d) {
         d = d && typeof d === 'object' ? d : {};
-        const str = (v, max) => String(v == null ? '' : v).slice(0, max);
-        const amount = parseFloat(d.amount) || 0;
+        const str = (v, max) => (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, max) : ''; // ni objetos ni listas
+        let amount = parseFloat(d.amount);
+        if (!Number.isFinite(amount) || amount < 0 || amount > 1e9) amount = 0; // ni negativos ni infinitos
         const id = str(d.id, 100).replace(/[^A-Za-z0-9_.-]/g, '') || ('don_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5));
         const avatar = typeof d.avatar === 'string' && /^(https:\/\/[^\s"'<>()]+|data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+)$/i.test(d.avatar) ? d.avatar : null;
         return {
@@ -60,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (savedDb) {
             const parsed = JSON.parse(savedDb);
             if (Array.isArray(parsed)) {
-                initialDonations = parsed.map(safeDonation);
+                initialDonations = parsed.filter(x => x && typeof x === 'object' && !Array.isArray(x)).map(safeDonation);
                 console.log(`💾 Base de datos cargada automáticamente: ${initialDonations.length} chats recuperados.`);
             }
         }
@@ -435,10 +437,26 @@ document.addEventListener('DOMContentLoaded', () => {
     state.ttsEnabled = state.settings.ttsEnabled === true;
     state.showAmounts = !!state.settings.showAmounts;
 
+    // Si el espacio de la app se llena no se puede guardar: hay que avisar (antes se perdía en silencio)
+    var storageFull = false;
+    function storageStatus(ok) {
+        if (ok === !storageFull) return;
+        storageFull = !ok;
+        let bar = document.getElementById('storage-full-bar');
+        if (storageFull && !bar && document.body) {
+            bar = document.createElement('div');
+            bar.id = 'storage-full-bar'; bar.className = 'storage-full-bar'; bar.setAttribute('role', 'alert');
+            bar.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> <span>No se está guardando: el espacio de la app está lleno. Exportá y borrá chats viejos para que no se pierdan los nuevos.</span> <button type="button" class="btn btn-sm" id="storage-full-go">Liberar espacio</button>';
+            document.body.appendChild(bar);
+            bar.querySelector('#storage-full-go').addEventListener('click', () => { if (typeof openSettings === 'function') openSettings('datos'); });
+        }
+        if (bar) bar.hidden = !storageFull;
+    }
     function persistSettings() {
         try {
             localStorage.setItem('streamdonations_settings', JSON.stringify(state.settings));
-        } catch (e) {}
+            return true;
+        } catch (e) { storageStatus(false); return false; }
     }
     persistSettings(); // fija sessionStart/goalStart la primera vez
 
@@ -453,8 +471,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (state.settings.autoSaveDb !== false) {
             try {
                 localStorage.setItem('streamdonations_chats_db', JSON.stringify(state.donations.filter(d => !d.quickTest).map(d => d.holdUntil ? Object.assign({}, d, { holdUntil: undefined }) : d)));
+                storageStatus(true);
+                return true;
             } catch (e) {
                 console.error('Error guardando en base de datos local:', e);
+                storageStatus(false);
+                return false;
             }
         }
     }
@@ -847,7 +869,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const amountText = isForeignCurrency(donation)
                 ? donation.formattedAmount
                 : `${Math.round(donation.amount)} pesos`;
-            const who = censorText(donation.nick, 'tts'), said = spokenMessage(censorText(donation.message, 'tts'));
+            const who = censorText(cleanDonorText(donation.nick), 'tts');
+            let said = spokenMessage(censorText(cleanDonorText(donation.message), 'tts'));
+            if (!force) {
+                // Lectura automática: hasta ~300 letras por donación (el mensaje completo se sigue viendo en pantalla)
+                if (said.length > 300) { const cut = said.slice(0, 300); said = cut.slice(0, Math.max(cut.lastIndexOf(' '), 200)) + '…'; }
+                // Lluvia de donaciones: con más de ~3 minutos de voz esperando, esta no se lee (se ve igual en pantalla)
+                if (queuedSpeechChars() > 2500) { console.warn('[voz] demasiadas lecturas en cola: esta se saltea'); return; }
+            }
             const text = UI_EN ? `${who} sent ${amountText}. ${said}` : `${who} ha enviado ${amountText}. ${said}`;
             speakText(text, false);
         } catch (e) {
@@ -883,6 +912,13 @@ document.addEventListener('DOMContentLoaded', () => {
         lastSpeechProgress = Date.now();
         if (pending.length) setTimeout(() => speakWeb(pending.join(' '), currentVoiceName()), 300);
     }, 3000);
+    // Cuánto texto queda por leer (voz del navegador y voz Daniela)
+    function queuedSpeechChars() {
+        let n = 0;
+        try { speechQueue.forEach(q => { n += String(q.text || '').length; }); } catch (e) {}
+        try { localQueue.forEach(q => { if (q.gen === localGen) n += String(q.text || '').length; }); } catch (e) {}
+        return n;
+    }
     function ttsBusy() {
         return speechPending > 0 || !!localPlaying || ('speechSynthesis' in window && window.speechSynthesis.speaking);
     }
@@ -1669,7 +1705,14 @@ document.addEventListener('DOMContentLoaded', () => {
         re.lastIndex = 0;
         return String(text).replace(re, m => where === 'tts' ? ' ' : '*'.repeat(Math.min(12, Math.max(3, [...m].length))));
     }
-    function nickKey(n) { return String(n || '').trim().replace(/^@+/, '').toLowerCase(); }
+    // Clave para comparar nombres: ignora mayúsculas, espacios, "@", letras invisibles (\u200B…) y las letras
+    // cirílicas o griegas que se ven igual que las nuestras (así un bloqueado no vuelve con "Troll123\u200B" o "Тroll123")
+    const NICK_HOMO = { 'а': 'a', 'в': 'b', 'е': 'e', 'ё': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'і': 'i', 'ї': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'α': 'a', 'β': 'b', 'ε': 'e', 'η': 'n', 'ι': 'i', 'κ': 'k', 'ν': 'v', 'ο': 'o', 'ρ': 'p', 'τ': 't', 'υ': 'u', 'χ': 'x' };
+    function nickKey(n) {
+        let s = String(n || '');
+        try { s = s.normalize('NFKC'); } catch (e) {}
+        return s.replace(/[\p{Cf}\s]/gu, '').replace(/^@+/, '').toLowerCase().replace(/[\u0370-\u04FF]/g, c => NICK_HOMO[c] || c);
+    }
     function blockedSet() {
         return new Set(String(state.settings.blockedUsers || '').split(/\n+/).map(nickKey).filter(Boolean));
     }
@@ -1941,6 +1984,10 @@ document.addEventListener('DOMContentLoaded', () => {
             els.feedWrapper.classList.remove('split-mode');
         }
 
+        // Con la vista OBS en pantalla, tu lista personal está oculta: no se rearma en cada donación
+        // (con una lluvia de 300 la app quedaba trabada varios segundos); se arma cuando la abrís
+        if (els.feedWrapper.classList.contains('hidden')) return;
+
         PLATFORM_KEYS.forEach(k => {
             const col = platformCols[k];
             if (!col) return;
@@ -2123,6 +2170,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 showToast('Ese archivo no es una "copia completa". Para importar solo donaciones usá Base de datos.', 'warning');
                 return;
             }
+            // Una copia dañada no tiene que borrar tu configuración: se revisa la forma antes de preguntar
+            const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+            if (!isObj(data.settings) || (data.donations !== undefined && !Array.isArray(data.donations))) {
+                showToast('La copia está dañada: no se cambió nada', 'warning');
+                return;
+            }
             const n = Array.isArray(data.donations) ? data.donations.length : 0;
             const nm = data.media && typeof data.media === 'object' ? Object.keys(data.media).length : 0;
             if (!await askConfirm(`¿Reemplazar la configuración y el historial actuales con esta copia?\n\nIncluye ${n} donaciones y tus conexiones${nm ? ` y ${nm} imágenes o sonidos` : ''}.`)) return;
@@ -2132,12 +2185,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // Guarda una copia completa (archivo importado o datos traídos de la versión anterior) y recarga
     function applyFullBackup(data) {
+            // Todo o nada: si algo no entra, se deja todo como estaba (antes quedaba la configuración nueva con el historial viejo)
+            const KEYS = ['streamdonations_chats_db', 'streamdonations_settings', 'streamdonations_toolbar_visible', 'streamdonations_welcome_done'];
+            const prev = {};
+            KEYS.forEach(k => { try { prev[k] = localStorage.getItem(k); } catch (e) { prev[k] = null; } });
+            const dons = Array.isArray(data.donations) ? data.donations.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : [];
             try {
+                localStorage.setItem('streamdonations_chats_db', JSON.stringify(dons)); // lo más grande primero
                 localStorage.setItem('streamdonations_settings', JSON.stringify(data.settings));
-                localStorage.setItem('streamdonations_chats_db', JSON.stringify(Array.isArray(data.donations) ? data.donations : []));
                 if (data.toolbarVisible !== null && data.toolbarVisible !== undefined) localStorage.setItem('streamdonations_toolbar_visible', data.toolbarVisible);
                 localStorage.setItem('streamdonations_welcome_done', '1');
-            } catch (e) { showToast('No se pudo guardar la copia', 'warning'); return; }
+            } catch (e) {
+                KEYS.forEach(k => { try { localStorage.removeItem(k); if (prev[k] !== null) localStorage.setItem(k, prev[k]); } catch (e2) {} });
+                showToast('La copia no entra en el espacio de la app: no se cambió nada', 'warning');
+                return;
+            }
             restoreMedia(data.media).then(() => location.reload(), () => location.reload());
     }
     function initBackupAndDonate() {
@@ -3253,6 +3315,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // askConfirm('¿Seguro?', { ok: 'Borrar', cancel: 'Cancelar', danger: true }) → Promise<boolean>
     function askConfirm(message, opts = {}) {
         const tr = (t) => (window.SDi18n ? window.SDi18n.tLines(t) : t);
+        // Escape o clic afuera = no hacer nada (si el que llama pide algo distinto de "cancelar", lo dice con opts.escape)
+        const onEscape = 'escape' in opts ? opts.escape : false;
+        // Ya hay una pregunta abierta (por ej. doble clic): no se abre otra encima
+        if (document.querySelector('.sd-confirm-overlay')) return Promise.resolve(onEscape);
         return new Promise(resolve => {
             const prevFocus = document.activeElement;
             const ov = document.createElement('div');
@@ -3278,7 +3344,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const no = document.createElement('button');
             no.type = 'button'; no.className = 'btn btn-outline'; no.textContent = tr(opts.cancel || 'Cancelar');
             const yes = document.createElement('button');
-            yes.type = 'button'; yes.className = 'btn ' + (opts.danger || /borrar|eliminar|vaciar|restablecer|salir sin|quitar|todo/i.test(text) ? 'btn-danger-solid' : 'btn-primary');
+            const isDanger = !!(opts.danger || /borrar|eliminar|vaciar|restablecer|salir sin|quitar|todo/i.test(text));
+            yes.type = 'button'; yes.className = 'btn ' + (isDanger ? 'btn-danger-solid' : 'btn-primary');
             yes.textContent = tr(opts.ok || 'Aceptar');
             row.append(no, yes);
             card.appendChild(row);
@@ -3291,14 +3358,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 resolve(v);
             };
             const onKey = (e) => {
-                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
+                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(onEscape); }
                 else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(document.activeElement !== no); }
             };
             document.addEventListener('keydown', onKey, true);
             no.addEventListener('click', () => done(false));
             yes.addEventListener('click', () => done(true));
-            ov.addEventListener('click', (e) => { if (e.target === ov) done(false); });
-            setTimeout(() => yes.focus(), 0);
+            ov.addEventListener('click', (e) => { if (e.target === ov) done(onEscape); });
+            // En las preguntas peligrosas el foco queda en el botón seguro: un Enter sin querer no borra nada
+            setTimeout(() => (isDanger ? no : yes).focus(), 0);
         });
     }
 
@@ -3410,8 +3478,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function parseNumber(value) {
-        if (typeof value === 'number') return value;
+        // Monto de una donación: solo números finitos y positivos (un negativo, "Infinity" o 400 dígitos no son un monto)
+        const ok = n => (Number.isFinite(n) && n > 0 && n < 1e15) ? n : 0; // (los Super Chats vienen en millonésimas: hasta 1e15)
+        if (typeof value === 'number') return ok(value);
         if (!value) return 0;
+        if (/^\s*\+?\d*\.?\d+e[+-]?\d+\s*$/i.test(String(value))) return ok(Number(String(value).trim())); // 1e3 = 1000 (no 13)
         let str = String(value).replace(/[^\d.,-]/g, '');
         // "1.500,50" (formato AR) -> 1500.50 ; "1,500.50" -> 1500.50 ; "500" -> 500
         if (str.includes(',') && str.includes('.')) {
@@ -3421,17 +3492,20 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (str.includes(',')) {
             str = /,\d{1,2}$/.test(str) ? str.replace(',', '.') : str.replace(/,/g, '');
         }
-        return parseFloat(str) || 0;
+        return ok(parseFloat(str) || 0);
     }
 
-    // Evita mostrar dos veces la misma donación si llega por Streamlabs y por StreamElements
+    // Evita mostrar dos veces la misma donación si llega por Streamlabs Y por StreamElements.
+    // Solo cuenta como repetida si la anterior igual vino del OTRO servicio: dos donaciones iguales por el mismo
+    // servicio (dos "Anónimo" de $1000 seguidos) son dos personas, y las repetidas del mismo servicio ya se filtran por id.
     var recentRealDonations = [];
-    function isCrossServiceDuplicate(platform, nick, amount) {
+    function isCrossServiceDuplicate(platform, nick, amount, src) {
         const now = Date.now();
         recentRealDonations = recentRealDonations.filter(r => now - r.t < 30000);
         const key = platform + '|' + String(nick || '').toLowerCase().trim() + '|' + Math.round((parseFloat(amount) || 0) * 100);
-        if (recentRealDonations.some(r => r.key === key)) return true;
-        recentRealDonations.push({ key, t: now });
+        const i = recentRealDonations.findIndex(r => r.key === key && r.src !== src);
+        if (i >= 0) { recentRealDonations.splice(i, 1); return true; }
+        recentRealDonations.push({ key, src, t: now });
         return false;
     }
 
@@ -3459,7 +3533,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (eventData.type === 'donation') {
                 // Donaciones de Ceneka (y cualquier otra donación que reciba Streamlabs)
                 const amount = parseNumber(m.amount);
-                if (isCrossServiceDuplicate('ceneka', m.from || m.name, amount)) return;
+                if (!amount) return;
+                if (isCrossServiceDuplicate('ceneka', m.from || m.name, amount, 'sl')) return;
                 addDonation({
                     id: sid,
                     platform: 'ceneka',
@@ -3474,7 +3549,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 rememberSLPlatform('twitch');
                 // Bits de Twitch (si Twitch está vinculado en Streamlabs)
                 const amount = parseNumber(m.amount);
-                if (isCrossServiceDuplicate('twitch', m.name || m.display_name, amount)) return;
+                if (!amount) return;
+                if (isCrossServiceDuplicate('twitch', m.name || m.display_name, amount, 'sl')) return;
                 addDonation({
                     id: sid,
                     platform: 'twitch',
@@ -3489,7 +3565,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Super Chats de YouTube: el monto viene en "micros" (5000000 = 5)
                 const raw = parseNumber(m.amount);
                 const amount = raw >= 10000 ? raw / 1000000 : raw;
-                if (isCrossServiceDuplicate('youtube', m.name, amount)) return;
+                if (!amount) return;
+                if (isCrossServiceDuplicate('youtube', m.name, amount, 'sl')) return;
                 addDonation({
                     id: sid,
                     platform: 'youtube',
@@ -3734,7 +3811,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return; // seguidores, subs, etc.: no se muestran
         }
         if (!item.amount) return;
-        if (!opts.recovered && isCrossServiceDuplicate(item.platform, item.nick, item.amount)) return;
+        if (!opts.recovered && isCrossServiceDuplicate(item.platform, item.nick, item.amount, 'se')) return;
         addDonation({ ...item, id: donationId, timestamp: opts.timestamp || Date.now(), recovered: !!opts.recovered });
         if (a.type === 'tip' && conn && donationId) cenekaMailLookup(donationId, a, conn);
         return true;
@@ -4673,15 +4750,17 @@ document.addEventListener('DOMContentLoaded', () => {
                         timestamp: item.timestamp || Date.now(),
                         isRead: !!item.isRead,
                         tier: item.tier || tierFor(item.platform, amt, item.currency),
-                        avatar: item.avatar || null
+                        avatar: item.avatar || null,
+                        saved: !!item.saved, blocked: !!item.blocked, isTest: !!item.isTest, mailH: item.mailH
                     };
                 }).map(safeDonation);
 
                 const replace = await askConfirm(
                     `Se encontraron ${normalized.length} chats en el archivo.\n\n` +
                     `¿Reemplazar todos los chats actuales con los del archivo, o sumar solo los que falten?`,
-                    { ok: 'Reemplazar todo', cancel: 'Sumar los que faltan', danger: true }
+                    { ok: 'Reemplazar todo', cancel: 'Sumar los que faltan', danger: true, escape: null }
                 );
+                if (replace === null) return; // Escape o clic afuera: no se importa nada
 
                 if (replace) {
                     state.donations = normalized;
@@ -4694,13 +4773,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
                 }
 
-                saveDonationsToStorage();
+                const savedOk = saveDonationsToStorage();
                 render();
                 renderDbList();
                 renderDbJson();
                 syncUnreadToOverlay();
 
-                showToast(`Se levantaron correctamente ${normalized.length} chats desde el archivo`, 'success');
+                if (savedOk === false) showToast('Se cargaron los chats pero no se pudieron guardar: el espacio de la app está lleno', 'error');
+                else showToast(`Se levantaron correctamente ${normalized.length} chats desde el archivo`, 'success');
             } catch (err) {
                 console.error('Error al leer el archivo JSON:', err);
                 showToast('Error al parsear el archivo JSON: formato corrupto', 'danger');
@@ -4829,13 +4909,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Editar existente
                 const item = existing;
                 if (item) {
-                    item.nick = nick;
-                    item.amount = amountNum;
+                    // Pasa por la misma limpieza que todo lo demás (largo máximo, caracteres raros)
+                    const clean = safeDonation({ id: item.id, nick, amount: amountNum, message: msg, platform, currency });
+                    item.nick = clean.nick;
+                    item.amount = clean.amount;
                     item.currency = currency;
-                    item.formattedAmount = formatMoney(amountNum, currency);
+                    item.formattedAmount = formatMoney(clean.amount, currency);
                     item.platform = platform;
                     item.isRead = isRead;
-                    item.message = msg;
+                    item.message = clean.message;
                     item.tier = tier;
 
                     if (isRead) dismissOverlayAlert(id);
@@ -4856,6 +4938,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     tier: tier,
                     avatar: null
                 };
+                Object.assign(newDonation, safeDonation(newDonation)); // misma limpieza que todo lo demás
                 state.donations.unshift(newDonation);
                 if (!isRead) pushToOverlay(newDonation);
                 showToast(`Nuevo chat de "${escapeHTML(nick)}" registrado`, 'success');
@@ -4908,7 +4991,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         timestamp: item.timestamp || Date.now(),
                         isRead: !!item.isRead,
                         tier: item.tier || tierFor(item.platform, amt, item.currency),
-                        avatar: item.avatar || null
+                        avatar: item.avatar || null,
+                        saved: !!item.saved, blocked: !!item.blocked, isTest: !!item.isTest, mailH: item.mailH
                     };
                 }).map(safeDonation);
 
@@ -5669,6 +5753,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function closeSettings() {
         setTimeout(updateCloseGuard, 0);
+        const undo = restoreMediaDraft(); // (después de "Guardar" queda vacío: no se deshace nada)
+        if (undo) undo.then(() => { try { applyTheme(); applyPanelCard(); sendObsStyle(); } catch (e) {} });
         try { const sc = document.querySelector('.settings-panes'); if (sc) localStorage.setItem('sd_last_scroll', String(Math.round(sc.scrollTop))); } catch (e) {}
         setSettingsDirty(false);
         lookDraft = null;
@@ -5924,7 +6010,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (els.inputMinAmount) els.inputMinAmount.value = st.minDisplayAmount || '';
-        persistSettings();
+        const savedOk = persistSettings();
         if (st.autoSaveDb) saveDonationsToStorage();
 
         const wantSim = !!(els.cfgToggleSim && els.cfgToggleSim.checked);
@@ -5947,9 +6033,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (JSON.stringify([st.obsLinkMode, st.obsHideMessage, st.stripTracking, st.bannedWords, st.censorObs]) !== obsBefore) { refreshOverlayMessages(); render(); }
         if (featChanged) { sendObsStyle(); obsWsSyncAll(); }
         render();
+        mediaDraft = {}; // guardado: las imágenes y sonidos nuevos quedan
         closeSettings();
         if (st.language !== langBefore) { setTimeout(() => location.reload(), 150); return; }
-        showToast('Configuración guardada', 'success');
+        if (savedOk) showToast('Configuración guardada', 'success');
+        else showToast('No se pudo guardar la configuración: el espacio de la app está lleno', 'error');
     }
 
     // ==========================================================================
@@ -6805,13 +6893,29 @@ document.addEventListener('DOMContentLoaded', () => {
         applyLook();
     }
 
+    // Imágenes y sonidos elegidos en Opciones: se guardan al toque (son grandes), pero se recuerda el anterior
+    // para devolverlo si salís sin guardar (antes quedaba el nuevo aunque dijeras "Salir sin guardar")
+    var mediaDraft = {};
+    function draftPut(key, blob) {
+        if (!mediaDraft) mediaDraft = {};
+        const before = (key in mediaDraft) ? Promise.resolve() : SDStore.get(key).then(prev => { if (!(key in mediaDraft)) mediaDraft[key] = prev || null; });
+        return before.then(() => SDStore.put(key, blob));
+    }
+    function restoreMediaDraft() {
+        if (!mediaDraft) mediaDraft = {};
+        const keys = Object.keys(mediaDraft);
+        if (!keys.length || !window.SDStore) { mediaDraft = {}; return null; }
+        const d = mediaDraft; mediaDraft = {};
+        return Promise.all(keys.map(k => (d[k] ? SDStore.put(k, d[k]) : SDStore.del(k)).catch(() => {})));
+    }
+
     function pickBackground(fileInput, key, nameEl, typeSel) {
         const f = fileInput.files && fileInput.files[0];
         fileInput.value = '';
         if (!f) return;
         if (!/^image\//.test(f.type)) { showToast('Elegí una imagen (JPG, PNG, WEBP o GIF)', 'warning'); return; }
         if (f.size > MAX_BG_BYTES) { showToast('La imagen pesa ' + (f.size / 1048576).toFixed(1) + ' MB. El máximo es 8 MB.', 'warning'); return; }
-        SDStore.put(key, f).then(() => {
+        draftPut(key, f).then(() => {
             nameEl.textContent = f.name;
             nameEl.dataset.ver = Date.now();
             typeSel.value = 'image';
@@ -6850,7 +6954,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!f) return;
             if (!/^audio\//.test(f.type) && !/\.(wav|mp3|ogg)$/i.test(f.name)) { showToast('Elegí un archivo de sonido (WAV, MP3 u OGG)', 'warning'); return; }
             if (f.size > 3 * 1024 * 1024) { showToast('El sonido pesa más de 3 MB', 'warning'); return; }
-            SDStore.put(o.key, f).then(() => {
+            draftPut(o.key, f).then(() => {
                 $(o.name).textContent = f.name; $(o.name).dataset.file = f.name;
                 $(o.name).dataset.ver = Date.now();
                 $(o.choice).value = 'pc';
@@ -9153,7 +9257,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const max = isGif ? 4 : 30;
         if (f.size > max * 1024 * 1024) { showToast('La imagen pesa ' + (f.size / 1048576).toFixed(1) + ' MB. El máximo es ' + max + ' MB.', 'warning'); return; }
         // Esquina: hasta 480 px (se muestra a 220 como mucho). Fondo: hasta 1280 px.
-        shrinkImage(f, key === 'cardCorner' ? 480 : 1280).then(img => SDStore.put(key, img))
+        shrinkImage(f, key === 'cardCorner' ? 480 : 1280).then(img => draftPut(key, img))
             .then(() => { setCardName(nameEl, f.name, Date.now()); toggle.checked = true; changed29(); })
             .catch(() => showToast('No se pudo guardar la imagen', 'warning'));
     }

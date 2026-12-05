@@ -336,22 +336,23 @@
 
             placeElements(alertEl);
 
-            // La lista NO se mueve cuando entra una nueva: la tarjeta que tenías a la vista queda en el mismo lugar de la pantalla
-            const anchor = visibleAnchor();
-            const aTop = anchor ? anchor.getBoundingClientRect().top : 0;
+            // La lista NO se mueve cuando entra una nueva: la tarjeta que tenías a la vista queda en el mismo lugar de la pantalla.
+            // Si llegan muchas juntas (al abrir con pendientes) se mide y se reacomoda UNA vez, no por cada tarjeta
+            // (antes, con 3000 pendientes, la app quedaba congelada más de un minuto).
+            insertBatch();
             // En su lugar por fecha (una restaurada a pendientes no queda arriba de las más nuevas)
             const ts = Number(d.timestamp) || 0;
             if (ts) alertEl.dataset.ts = String(ts);
-            const older = ts ? Array.from(container.children).find(x => x.classList.contains('obs-alert') && Number(x.dataset.ts || 0) && Number(x.dataset.ts) < ts) : null;
-            const newest = Array.from(container.children).find(x => x.classList.contains('obs-alert'));
-            if (ts && newest && Number(newest.dataset.ts || 0) > ts) { if (older) container.insertBefore(alertEl, older); else container.appendChild(alertEl); }
-            else container.prepend(alertEl);
-            if (amtSort || sortOld) applyFilter(); // que ocupe su lugar (por monto o por antigüedad) ya mismo
-            updateAlertCounter();
-            if (scrollArea && anchor) {
-                const dy = anchor.getBoundingClientRect().top - aTop;
-                if (Math.abs(dy) > 0.5) scrollArea.scrollTop += dy;
+            const newest = container.querySelector(':scope > .obs-alert');
+            if (ts && newest && Number(newest.dataset.ts || 0) > ts) {
+                // Llegan de la más nueva a la más vieja: casi siempre va al final (sin recorrer toda la lista)
+                let last = container.lastElementChild;
+                while (last && !last.classList.contains('obs-alert')) last = last.previousElementSibling;
+                const lastTs = last ? Number(last.dataset.ts || 0) : 0;
+                const older = (last && lastTs && lastTs > ts) ? null : Array.from(container.children).find(x => x.classList.contains('obs-alert') && Number(x.dataset.ts || 0) && Number(x.dataset.ts) < ts);
+                if (older) container.insertBefore(alertEl, older); else container.appendChild(alertEl);
             }
+            else container.prepend(alertEl);
 
             // Se oculta sola después de la duración configurada en la app (no la marca como leída)
             const secs = parseFloat(d.obsDuration);
@@ -359,6 +360,26 @@
                 setTimeout(() => dismissAlert(alertId), secs * 1000);
             }
 
+        }
+        // Tarjetas que entran juntas: se mide la que estás viendo antes de la primera y se reacomoda todo al final
+        var curBatch = null;
+        function insertBatch() {
+            if (curBatch) return curBatch;
+            const anchor = visibleAnchor();
+            const b = curBatch = { anchor, aTop: anchor ? anchor.getBoundingClientRect().top : 0, done: false };
+            const run = () => {
+                if (b.done) return;
+                b.done = true;
+                if (curBatch === b) curBatch = null;
+                updateAlertCounter(); // (también ordena y filtra)
+                if (scrollArea && b.anchor && b.anchor.isConnected) {
+                    const dy = b.anchor.getBoundingClientRect().top - b.aTop;
+                    if (Math.abs(dy) > 0.5) scrollArea.scrollTop += dy;
+                }
+            };
+            try { requestAnimationFrame(run); } catch (e) {}
+            setTimeout(run, 50); // por si la ventana está oculta y no hay cuadros
+            return b;
         }
         // La primera tarjeta que se ve en pantalla (para que nada se mueva al entrar otra)
         function visibleAnchor() {

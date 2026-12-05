@@ -270,6 +270,8 @@
         .emb-tools { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 20; display: inline-flex; gap: 4px; opacity: .8; transition: opacity .15s; }
         .obs-alert:hover .emb-tools, .emb-tools:focus-within { opacity: 1; }
         :root.obs-embed.read-mode .obs-alert { cursor: pointer; }
+        /* Con el teclado (Tab) se ve dónde está el foco dentro de la lista de la app */
+        :root.obs-embed button:focus-visible, :root.obs-embed .obs-alert:focus-visible { outline: 2px solid #A78BFA; outline-offset: 2px; }
         .emb-more { margin-right: 4px; }
         #alerts-container > .obs-alert.pin-top { order: var(--pin-order, -999999) !important; }
         :root.obs-embed.read-mode .obs-btn-dismiss { display: none !important; } /* en la app se marca leída desde la barra de arriba (la destacada) */

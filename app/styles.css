@@ -1682,6 +1682,29 @@ kbd {
 .audio-unlock:hover { border-color: #F59E0B; }
 .audio-unlock.hidden { display: none; }
 
+/* Aviso fijo: el espacio de la app se llenó y no se está guardando */
+.storage-full-bar {
+    position: fixed;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2500;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(720px, calc(100vw - 24px));
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(239, 68, 68, 0.6);
+    background: #2a1212;
+    color: #FECACA;
+    font-size: 0.85rem;
+    box-shadow: 0 10px 30px rgba(var(--shade-rgb), calc(0.5 * var(--shade-k)));
+}
+.storage-full-bar[hidden] { display: none; }
+.storage-full-bar > i { color: #F87171; font-size: 1.1rem; }
+.storage-full-bar .btn { flex-shrink: 0; }
+
 /* Resumen del directo */
 .session-card { max-width: 560px; }
 .session-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
@@ -3278,6 +3301,8 @@ select option, select optgroup { background-color: var(--modal-bg, #121722); col
 .min-card-input input:focus-visible, input[type="range"]:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px;
 }
+/* La lista (vista OBS dentro de la app): marca al entrar con Tab */
+#obs-embed-frame:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* ===== 2.9.17 (2): detector de diseño + pendientes de la revisión ===== */
 /* Letra de Configuración: nada por debajo de ~12,5 px */
