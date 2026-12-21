@@ -1,4 +1,4 @@
-Novedades de la 1.0.7:
-- Si se llena el espacio de la app, aparece un aviso con un botón para liberar espacio.
-- La app y OBS abren mucho más rápido cuando hay muchas donaciones pendientes.
+Novedades de la 1.0.8:
+- Si se corta internet o la PC se suspende, la app busca sola las donaciones de StreamElements que no hayan llegado.
+- Si otro programa ocupa el puerto de la fuente de OBS, ahora aparece un aviso.
 - Corrección de errores y mejoras.

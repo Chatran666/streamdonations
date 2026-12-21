@@ -6,10 +6,11 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -36,7 +37,8 @@ static JOB_N: AtomicU64 = AtomicU64::new(1);
 struct Engine {
     child: Child,
     stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
+    /// Respuestas de Piper (las lee un hilo aparte, así se puede poner un tiempo límite)
+    answers: Receiver<String>,
     length_scale: f32,
 }
 
@@ -186,7 +188,7 @@ pub fn voz_install(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn voz_remove(app: AppHandle, st: tauri::State<VozState>) -> Result<(), String> {
+pub async fn voz_remove(app: AppHandle, st: tauri::State<'_, VozState>) -> Result<(), String> {
     *st.0.lock().unwrap() = None;
     let d = dir(&app)?;
     // Windows tarda un instante en soltar los archivos de Piper después de cerrarlo
@@ -223,8 +225,20 @@ fn start_engine(d: &Path, length_scale: f32) -> Result<Engine, String> {
     }
     let mut child = cmd.spawn().map_err(|e| format!("Piper no arrancó ({e})"))?;
     let stdin = child.stdin.take().ok_or("sin entrada")?;
-    let stdout = BufReader::new(child.stdout.take().ok_or("sin salida")?);
-    Ok(Engine { child, stdin, stdout, length_scale })
+    let mut stdout = BufReader::new(child.stdout.take().ok_or("sin salida")?);
+    let (tx, answers) = channel();
+    std::thread::spawn(move || loop {
+        let mut line = String::new();
+        match stdout.read_line(&mut line) {
+            Ok(n) if n > 0 => {
+                if tx.send(line).is_err() {
+                    break;
+                }
+            }
+            _ => break,
+        }
+    });
+    Ok(Engine { child, stdin, answers, length_scale })
 }
 
 fn synth_once(eng: &mut Engine, text: &str, out: &Path) -> Result<Vec<u8>, String> {
@@ -232,9 +246,13 @@ fn synth_once(eng: &mut Engine, text: &str, out: &Path) -> Result<Vec<u8>, Strin
     eng.stdin.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
     eng.stdin.write_all(b"\n").map_err(|e| e.to_string())?;
     eng.stdin.flush().map_err(|e| e.to_string())?;
-    let mut answer = String::new();
-    if eng.stdout.read_line(&mut answer).map_err(|e| e.to_string())? == 0 {
-        return Err("Piper se cerró".into());
+    match eng.answers.recv_timeout(Duration::from_secs(30)) {
+        Ok(_) => {}
+        Err(RecvTimeoutError::Timeout) => {
+            let _ = eng.child.kill();
+            return Err("Piper no contesta".into());
+        }
+        Err(RecvTimeoutError::Disconnected) => return Err("Piper se cerró".into()),
     }
     let bytes = std::fs::read(out).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(out);

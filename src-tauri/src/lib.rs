@@ -185,6 +185,9 @@ fn app_hide(app: AppHandle) {
 struct RelayInfo {
     port: u16,
     token: String,
+    /// El puerto guardado estaba ocupado: se usa otro por esta vez (no se guarda)
+    #[serde(default, skip_deserializing)]
+    moved: bool,
 }
 
 struct RelayState(Mutex<Option<RelayInfo>>);
@@ -225,19 +228,25 @@ fn load_or_create_relay(app: &AppHandle) -> Option<(std::net::TcpListener, Relay
     let token = saved.as_ref().map(|r| r.token.clone()).unwrap_or_else(random_token);
     let mut ports: Vec<u16> = Vec::new();
     if let Some(r) = &saved {
-        ports.push(r.port);
+        // Al reiniciar (o actualizar) el puerto puede tardar un instante en liberarse: se insiste
+        ports.extend([r.port; 6]);
     }
     ports.extend(17321..17341);
-    for p in ports {
+    for (i, p) in ports.into_iter().enumerate() {
         if let Ok(l) = std::net::TcpListener::bind(("127.0.0.1", p)) {
-            let info = RelayInfo { port: p, token };
-            if saved.as_ref().map(|s| s.port != p || s.token != info.token).unwrap_or(true) {
+            let moved = saved.as_ref().map(|s| s.port != p).unwrap_or(false);
+            let info = RelayInfo { port: p, token, moved };
+            // Solo se guarda la primera vez: el link ya pegado en OBS sigue valiendo cuando el puerto se libere
+            if saved.is_none() {
                 if let (Some(d), Some(f)) = (&dir, &file) {
                     let _ = std::fs::create_dir_all(d);
                     let _ = std::fs::write(f, serde_json::to_string(&info).unwrap_or_default());
                 }
             }
             return Some((l, info));
+        }
+        if i < 5 && saved.is_some() {
+            std::thread::sleep(std::time::Duration::from_millis(250));
         }
     }
     None

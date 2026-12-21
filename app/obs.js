@@ -356,7 +356,7 @@
 
             // Se oculta sola después de la duración configurada en la app (no la marca como leída)
             const secs = parseFloat(d.obsDuration);
-            if (secs > 0 && !PREVIEW) {
+            if (secs > 0 && !PREVIEW && !EMBED) { // en tu lista de la app no se oculta
                 setTimeout(() => dismissAlert(alertId), secs * 1000);
             }
 

@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (savedDb) {
             const parsed = JSON.parse(savedDb);
             if (Array.isArray(parsed)) {
-                initialDonations = parsed.filter(x => x && typeof x === 'object' && !Array.isArray(x)).map(safeDonation);
+                initialDonations = parsed.filter(x => x && typeof x === 'object' && !Array.isArray(x)).map(x => Number(x.holdUntil) > 0 ? Object.assign(safeDonation(x), { holdUntil: Number(x.holdUntil) }) : safeDonation(x));
                 console.log(`💾 Base de datos cargada automáticamente: ${initialDonations.length} chats recuperados.`);
             }
         }
@@ -470,7 +470,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (typeof syncNoteChanges === 'function') { try { syncNoteChanges(); } catch (e) {} }
         if (state.settings.autoSaveDb !== false) {
             try {
-                localStorage.setItem('streamdonations_chats_db', JSON.stringify(state.donations.filter(d => !d.quickTest).map(d => d.holdUntil ? Object.assign({}, d, { holdUntil: undefined }) : d)));
+                localStorage.setItem('streamdonations_chats_db', JSON.stringify(state.donations.filter(d => !d.quickTest).map(d => d.quietHold ? Object.assign({}, d, { quietHold: undefined }) : d)));
                 storageStatus(true);
                 return true;
             } catch (e) {
@@ -1824,13 +1824,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (donation.isRead) { render(); return; }
 
         // Recuperada (llegó con la app cerrada): queda pendiente y va a OBS, pero sin sonido, voz ni cartel
-        if (item.recovered) { pushToOverlay(donation); render(); return; }
+        const delay = !donation.quickTest && state.settings.obsDelayOn ? Math.min(60, Math.max(1, parseInt(state.settings.obsDelay, 10) || 5)) : 0;
+        if (item.recovered) {
+            if (delay) { donation.quietHold = true; holdDonation(donation, delay); } else pushToOverlay(donation);
+            render(); return;
+        }
 
         // Retraso: primero se ve en el panel y recién después sale en OBS, con sonido y voz
-        const delay = !donation.quickTest && state.settings.obsDelayOn ? Math.min(60, Math.max(1, parseInt(state.settings.obsDelay, 10) || 5)) : 0;
         if (delay) {
-            donation.holdUntil = Date.now() + delay * 1000;
-            holdTimers.set(donation.id, setTimeout(() => releaseHold(donation.id), delay * 1000));
+            holdDonation(donation, delay);
         } else {
             playDonationSound(donation.tier, donation);
             speakDonation(donation);
@@ -2120,7 +2122,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
     // Imágenes y sonidos que se guardan aparte (fondos, sonidos propios e íconos propios)
-    const MEDIA_KEY_RE = /^(panelBg|obsBg|alertSound|alertSoundBig|icon:[a-z0-9]{6,24})$/;
+    const MEDIA_KEY_RE = /^(panelBg|obsBg|cardCorner|cardBg|alertSound|alertSoundBig|icon:[a-z0-9]{6,24})$/;
     const MEDIA_TYPE_RE = /^(image\/(png|gif|webp|jpeg|svg\+xml)|audio\/[a-z0-9.+-]{1,30})$/;
     function mediaKeys() {
         return ['panelBg', 'obsBg', 'cardCorner', 'cardBg', 'alertSound', 'alertSoundBig', ...(state.settings.customIcons || []).map(ic => 'icon:' + ic.id)];
@@ -2165,7 +2167,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const m = media[k];
             if (!MEDIA_KEY_RE.test(k) || !m || typeof m.data !== 'string' || !MEDIA_TYPE_RE.test(m.type || '')) return null;
             const size = Math.floor(m.data.length * 0.75);
-            const max = k.startsWith('icon:') ? 220 * 1024 : (/Bg$/.test(k) ? 8.5 * 1048576 : 3.2 * 1048576);
+            const max = k.startsWith('icon:') ? 220 * 1024 : (/Bg$|^card/.test(k) ? 8.5 * 1048576 : 3.2 * 1048576);
             if (size > max || (total += size) > 64 * 1048576) return null;
             try { const blob = base64ToBlob(m.data, m.type); n++; return SDStore.put(k, blob).catch(() => { n--; }); } catch (e) { return null; }
         });
@@ -3083,6 +3085,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (item && !item.isRead) {
             item.isRead = true;
             saveDonationsToStorage(); render();
+            dismissOverlayAlert(item.id);
         }
     }
     window.addEventListener('message', (event) => {
@@ -3631,6 +3634,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     n.retry = 0;
                     setStreamlabsStatus('connected', 'Streamlabs conectado');
                     if (first) showToast('✅ Conectado a Streamlabs', 'success');
+                } else if (data.startsWith('41')) {
+                    try { ws.close(); } catch (e) {} // cortó el servidor: al cerrar se reintenta
                 } else if (data.startsWith('44')) {
                     n.authError = true;
                     setStreamlabsStatus('error', 'Token inválido o error');
@@ -3654,6 +3659,7 @@ document.addEventListener('DOMContentLoaded', () => {
         open();
     }
 
+    let slDrops = 0;
     function connectStreamlabs() {
         disconnectStreamlabs();
         const token = (state.settings.slToken || '').trim();
@@ -3670,6 +3676,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setStreamlabsStatus('connecting', 'Conectando…');
         const socket = io(`https://sockets.streamlabs.com?token=${encodeURIComponent(token)}`, {
             transports: ['websocket'],
+            forceNew: true,
             reconnection: true,
             reconnectionDelay: 2000,
             reconnectionDelayMax: 15000
@@ -3680,7 +3687,14 @@ document.addEventListener('DOMContentLoaded', () => {
             setStreamlabsStatus('connected', 'Streamlabs conectado');
             showToast('✅ Conectado a Streamlabs', 'success');
         });
-        socket.on('disconnect', () => setStreamlabsStatus('connecting', 'Reconectando…'));
+        socket.on('disconnect', (reason) => {
+            setStreamlabsStatus('connecting', 'Reconectando…');
+            // Si corta el servidor, la librería no reintenta sola: se arma una conexión nueva
+            if (reason === 'io server disconnect') {
+                slDrops++;
+                setTimeout(() => { if (state.streamlabs.socket === socket) connectStreamlabs(); }, Math.min(60000, 5000 * slDrops));
+            }
+        });
         socket.on('connect_error', () => setStreamlabsStatus('error', 'Error de conexión'));
         socket.on('error', (err) => {
             console.warn('Streamlabs error:', err);
@@ -3723,66 +3737,132 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Pregunta a StreamElements de qué plataforma es el canal (YouTube, Twitch o Kick)
     function detectSEProvider(c) {
-        if (!c || c.providerAsked) return Promise.resolve(c && c.channelId);
+        if (!c || (c.providerAsked && c.channelId)) return Promise.resolve(c && c.channelId);
+        if (c.providerPending) return c.providerPending;
         c.providerAsked = true;
-        return fetch('https://api.streamelements.com/kappa/v2/channels/me', { headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/json' } })
+        c.providerPending = fetch('https://api.streamelements.com/kappa/v2/channels/me', { headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/json' } })
             .then(r => r.ok ? r.json() : null)
             .then(j => {
                 if (j && j.provider) setDetectedPlatform(c, j.provider);
                 if (j && j._id) c.channelId = String(j._id).replace(/[^A-Za-z0-9]/g, '');
                 return c.channelId;
             })
-            .catch(() => null);
+            .catch(() => null)
+            .then(v => { c.providerPending = null; return v; });
+        return c.providerPending;
     }
 
     // --- Donaciones que llegaron con la app cerrada ---
     // Se guarda cuándo se vio cada canal por última vez; al reconectar se le pide a StreamElements
     // la actividad de ese período (hasta 7 días). La primera vez que se conecta un canal no se trae nada viejo.
     function seSeenKey(c) { return String(c.token).slice(-16); }
-    function markSESeen(c) {
-        if (!c || !c.token) return;
-        const map = state.settings.seLastSeen || (state.settings.seLastSeen = {});
-        map[seSeenKey(c)] = Date.now();
+    // "seLastSeen" = hasta dónde se le preguntó a StreamElements CON ÉXITO. Solo avanza cuando contesta bien,
+    // así un corte de internet, la PC suspendida o un error del servidor no hacen perder ese rato.
+    const SE_SWEEP_MS = 5 * 60000, SE_RETRY_MS = 60000, SE_OVERLAP_MS = 10 * 60000, SE_PAGE = 100;
+    // Donaciones ya procesadas (se guardan: una que borraste no vuelve a entrar)
+    function seDoneList() { return Array.isArray(state.settings.seDoneIds) ? state.settings.seDoneIds : (state.settings.seDoneIds = []); }
+    function seRememberId(id) {
+        const list = seDoneList();
+        if (!id || list.includes(id)) return;
+        list.push(id);
+        if (list.length > 800) list.splice(0, list.length - 800);
+        persistSettings();
     }
+    // Recién actualizada desde una versión sin esa lista: la primera vez se mira solo 2 minutos atrás,
+    // para no traer de vuelta algo que ya habías borrado
+    const seUpgraded = !Array.isArray(state.settings.seDoneIds);
+    let seTick = Date.now();
     setInterval(() => {
-        let any = false;
-        seConns.forEach(c => { if (c.status === 'connected') { markSESeen(c); any = true; } });
-        if (any) persistSettings();
-    }, 60000);
+        const now = Date.now(), slept = now - seTick > 150000; // la PC estuvo suspendida
+        seTick = now;
+        if (slept) seRestartAll();
+        seConns.forEach(c => { if (now - (c.sweptAt || 0) >= (c.sweepFailed ? SE_RETRY_MS : SE_SWEEP_MS) && c.sweptAt) recoverSEActivities(c); });
+    }, 30000);
+    function seRestartAll() { seConns.forEach(c => { if (c.restart) c.restart(); }); }
+    window.addEventListener('online', seRestartAll); // volvió internet: conexión nueva y se pide lo que faltó
+
+    // Trae todo lo de un período. Si llega una página llena, parte el período en dos (no depende del orden en que venga).
+    async function seFetchActivities(c, channelId, after, before) {
+        const found = new Map(), windows = [[after, before]];
+        let calls = 0;
+        while (windows.length) {
+            if (++calls > 60) throw new Error('demasiadas');
+            const [from, to] = windows.pop();
+            const q = new URLSearchParams({ after: new Date(from).toISOString(), before: new Date(to).toISOString(), limit: String(SE_PAGE), origin: 'feed' });
+            ['tip', 'superchat', 'cheer', 'kicks'].forEach(t => q.append('types', t));
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+            let list;
+            try {
+                const r = await fetch(`https://api.streamelements.com/kappa/v2/activities/${channelId}?${q}`, { headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/json' }, signal: ctl.signal });
+                if (!r.ok) throw new Error(String(r.status));
+                list = await r.json();
+            } finally { clearTimeout(timer); }
+            if (!Array.isArray(list)) throw new Error('respuesta');
+            list.forEach(a => { if (a) found.set(a._id || a.activityId || JSON.stringify(a), a); });
+            if (list.length >= SE_PAGE && to - from > 2000) {
+                const mid = Math.floor((from + to) / 2);
+                windows.push([from, mid], [mid, to]);
+            }
+        }
+        return Array.from(found.values());
+    }
+
+    const seDonationId = (id) => 'se_' + String(id).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80);
+    function addRecovered(c, list, after) {
+        const listed = new Set(list.map(a => seDonationId(a._id || a.activityId)));
+        let n = 0;
+        list.slice().sort((x, y) => new Date(x.createdAt) - new Date(y.createdAt)).forEach(a => {
+            const ts = Date.parse(a.createdAt || a.updatedAt || '');
+            if (!ts || ts < after) return;
+            const id = a._id || a.activityId;
+            if (id && !seDoneList().includes(seDonationId(id)) && !state.donations.some(x => x.id === seDonationId(id))) {
+                // La misma donación con otro identificador (llegó en vivo o por Streamlabs): no se duplica
+                const d = a.data || {};
+                const clean = safeDonation({ nick: d.displayName || d.username || d.name, amount: parseNumber(d.amount), message: d.message || '' });
+                // Cada donación ya cargada puede "tapar" a una sola (queda anotado): si alguien manda dos iguales, entran las dos
+                const same = state.donations.find(x => !x.isTest && !listed.has(x.id) && !seDoneList().includes('=' + x.id) && Math.abs(x.timestamp - ts) < 120000
+                    && x.amount === clean.amount && nickKey(x.nick) === nickKey(clean.nick) && (x.message || '') === clean.message);
+                if (same) { seRememberId('=' + same.id); seRememberId(seDonationId(id)); return; }
+            }
+            if (handleSEActivity(a, null, c, { recovered: true, timestamp: ts })) n++;
+        });
+        return n;
+    }
 
     function recoverSEActivities(c) {
-        if (!c || c.recoverDone || state.settings.recoverMissed === false) return;
-        c.recoverDone = true;
+        if (!c || c.closed || c.authError) return;
+        if (c.recovering) { c.again = true; return; }
         const map = state.settings.seLastSeen || (state.settings.seLastSeen = {});
-        const last = map[seSeenKey(c)];
-        markSESeen(c);
-        persistSettings();
-        if (!last) return; // canal nuevo: arranca desde ahora
-        const after = Math.max(last - 2 * 60000, Date.now() - 7 * 24 * 3600000);
-        if (Date.now() - after < 60000) return;
+        const last = map[seSeenKey(c)], now = Date.now();
+        const overlap = seUpgraded && !c.sweptAt ? 2 * 60000 : SE_OVERLAP_MS;
+        seDoneList();
+        c.sweptAt = now;
+        if (!last || state.settings.recoverMissed === false) { // canal nuevo (o recuperación apagada): arranca desde ahora
+            map[seSeenKey(c)] = now;
+            persistSettings();
+            return;
+        }
+        const after = Math.max(last - overlap, now - 7 * 24 * 3600000);
+        c.recovering = true;
         detectSEProvider(c).then(channelId => {
-            channelId = channelId || c.channelId;
-            if (!channelId) return null;
-            const q = new URLSearchParams({ after: new Date(after).toISOString(), before: new Date().toISOString(), limit: '100', origin: 'feed' });
-            ['tip', 'superchat', 'cheer', 'kicks'].forEach(t => q.append('types', t));
-            return fetch(`https://api.streamelements.com/kappa/v2/activities/${channelId}?${q}`, { headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/json' } })
-                .then(r => r.ok ? r.json() : null);
+            if (!channelId) throw new Error('canal');
+            return seFetchActivities(c, channelId, after, now);
         }).then(list => {
-            if (!Array.isArray(list)) return;
-            let n = 0;
-            list.slice().sort((x, y) => new Date(x.createdAt) - new Date(y.createdAt)).forEach(a => {
-                const ts = Date.parse(a.createdAt || a.updatedAt || '');
-                if (!ts || ts < after) return;
-                if (handleSEActivity(a, null, c, { recovered: true, timestamp: ts })) n++;
-            });
-            if (n) showToast(`📥 Se recuperaron ${n} donaci${n === 1 ? 'ón' : 'ones'} que llegaron con la app cerrada (${escapeHTML(c.label)})`, 'info');
-        }).catch(() => {});
+            if (c.closed) return;
+            const n = addRecovered(c, list, after);
+            c.sweepFailed = false;
+            map[seSeenKey(c)] = now;
+            persistSettings();
+            if (n) showToast(`📥 Se recuperaron ${n} donaci${n === 1 ? 'ón' : 'ones'} que no habían llegado (${escapeHTML(c.label)})`, 'info');
+        }).catch(() => { c.sweepFailed = true; }).then(() => {
+            c.recovering = false;
+            if (c.again) { c.again = false; if (!c.sweepFailed) recoverSEActivities(c); }
+        });
     }
 
     function handleSEActivity(a, msgId, conn, opts) {
         if (!a || !a.type) return;
         opts = opts || {};
-        if (conn && !opts.recovered) markSESeen(conn);
         if (conn) {
             const byType = { superchat: 'youtube', cheer: 'twitch', kicks: 'kick' }[a.type];
             if (byType) setDetectedPlatform(conn, byType);
@@ -3791,7 +3871,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const id = a._id || a.activityId || msgId;
         const donationId = id ? 'se_' + String(id).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : undefined;
         if (id) {
-            if (seProcessedIds.has(id)) return;
+            if (seProcessedIds.has(id) || seDoneList().includes(donationId)) return;
             seProcessedIds.add(id);
         }
         // Ya está en el historial (por ejemplo, recuperada antes)
@@ -3819,6 +3899,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return; // seguidores, subs, etc.: no se muestran
         }
         if (!item.amount) return;
+        if (donationId) seRememberId(donationId);
         if (!opts.recovered && isCrossServiceDuplicate(item.platform, item.nick, item.amount, 'se')) return;
         addDonation({ ...item, id: donationId, timestamp: opts.timestamp || Date.now(), recovered: !!opts.recovered });
         if (a.type === 'tip' && conn && donationId) cenekaMailLookup(donationId, a, conn);
@@ -3851,7 +3932,7 @@ document.addEventListener('DOMContentLoaded', () => {
             d.mailH = h;
             saveDonationsToStorage();
             // Si por el mail resulta destacada, se manda solo a la fuente Destacadas (en la de siempre ya está)
-            if (!was && isFeatured(d) && !d.isRead) obsWsSend({ type: 'NEW_DONATION', data: Object.assign(overlayPayload(d), { featOnly: true }) });
+            if (!was && isFeatured(d) && !d.isRead && !d.holdUntil) obsWsSend({ type: 'NEW_DONATION', data: Object.assign(overlayPayload(d), { featOnly: true }) });
         } catch (e) {}
     }
 
@@ -3886,7 +3967,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 try { msg = JSON.parse(ev.data); } catch (e) { return; }
                 if (msg.type === 'response') {
                     if (msg.error) {
-                        c.authError = true;
+                        // Errores internos o por demasiados pedidos son pasajeros: se reintenta
+                        c.authError = ['err_unauthorized', 'err_bad_request', 'invalid_message'].includes(msg.error);
                         const why = msg.error === 'err_unauthorized' ? 'Token inválido'
                             : (msg.data && msg.data.message ? msg.data.message : msg.error);
                         setSEStatus(c, 'error', why);
@@ -3913,6 +3995,15 @@ document.addEventListener('DOMContentLoaded', () => {
             };
         };
 
+        // Conexión nueva (al volver internet o la PC de suspensión, la vieja puede haber quedado muerta sin avisar)
+        c.restart = () => {
+            if (c.closed || c.authError) return;
+            clearTimeout(c.timer);
+            const old = c.ws;
+            if (old) { old.onopen = old.onmessage = old.onclose = null; try { old.close(); } catch (e) {} }
+            c.retry = 1;
+            connect();
+        };
         connect();
         return c;
     }
@@ -3955,7 +4046,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function uiBusy() { return !$('user-menu').classList.contains('hidden') || !els.modalFocus.classList.contains('hidden'); }
     function pushToOverlay(donation) {
-        if (!donation) return;
+        if (!donation || donation.holdUntil) return; // en espera: sale cuando venza el retraso
         if (state.uiFreeze) { if (!freezeQ.includes(donation.id)) freezeQ.push(donation.id); return; }
         // Si hay un monto mínimo configurado y la donación es menor, no se envía a OBS
         // (las destacadas igual van a la fuente "Destacadas", aunque no lleguen al mínimo)
@@ -3995,14 +4086,27 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!d || !d.holdUntil) return;
         delete d.holdUntil;
         if (d.isRead || d.blocked) { render(); return; } // la descartaste: no sale
-        playDonationSound(d.tier, d);
-        speakDonation(d);
+        if (d.quietHold) delete d.quietHold; // recuperada: sin sonido ni voz
+        else { playDonationSound(d.tier, d); speakDonation(d); }
+        saveDonationsToStorage();
         pushToOverlay(d);
         render();
         // La tenías abierta mientras esperaba: con "Replicar en OBS" entra ya destacada
         if (state.activeFocusId === id && mirrorActive()) setTimeout(() => { if (state.activeFocusId === id) mirrorFocus(id); }, 700);
     }
     window.releaseHoldNow = releaseHold;
+    function holdDonation(d, secs) {
+        d.holdUntil = Date.now() + secs * 1000;
+        clearTimeout(holdTimers.get(d.id));
+        holdTimers.set(d.id, setTimeout(() => releaseHold(d.id), secs * 1000));
+        saveDonationsToStorage();
+    }
+    // Se cerró la app con donaciones en espera: vuelven a esperar, para que puedas revisarlas
+    state.donations.filter(d => d.holdUntil).forEach(d => {
+        if (d.isRead || d.blocked || !state.settings.obsDelayOn) { delete d.holdUntil; return; }
+        d.quietHold = true;
+        holdDonation(d, Math.min(60, Math.max(1, parseInt(state.settings.obsDelay, 10) || 5)));
+    });
 
     function dismissOverlayAlert(id) {
         const msg = { type: 'DISMISS_ALERT', id: id };
@@ -4023,7 +4127,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function syncUnreadToOverlay() {
-        const unread = state.donations.filter(d => !d.isRead && !belowMin(d, state.settings.obsMinAmount));
+        const unread = state.donations.filter(d => !d.isRead && !d.holdUntil && !belowMin(d, state.settings.obsMinAmount));
 
         // La ventana de OBS recién abierta arranca limpia: la cola se rearma solo con las pendientes
         // (así no aparecen donaciones que ya leíste mientras la ventana estaba cerrada)
@@ -4924,11 +5028,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     item.currency = currency;
                     item.formattedAmount = formatMoney(clean.amount, currency);
                     item.platform = platform;
+                    const wasRead = item.isRead;
                     item.isRead = isRead;
                     item.message = clean.message;
                     item.tier = tier;
 
                     if (isRead) dismissOverlayAlert(id);
+                    else if (wasRead && isVisiblePlatform(item.platform)) pushToOverlay(item);
                     showToast(`Chat de "${escapeHTML(nick)}" actualizado`, 'success');
                 }
             } else {
@@ -5852,6 +5958,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function saveSettings() {
         const st = state.settings;
+        if ($('cfg-goal-enabled').checked && !(parseFloat($('cfg-goal-target').value) > 0)) {
+            switchSettingsPane('meta');
+            $('cfg-goal-target').focus();
+            showToast('Poné un objetivo en pesos para la meta', 'info');
+            return;
+        }
         const seBefore = JSON.stringify(st.seChannels || []);
         syncSEDraftFromInputs();
         const oldDetected = {};
@@ -6009,13 +6121,6 @@ document.addEventListener('DOMContentLoaded', () => {
         st.simPlatforms = Array.from(document.querySelectorAll('#sim-plat-chips input:checked')).map(i => i.value);
         st.simLinks = $('cfg-sim-links').checked;
         st.simBig = segVal('sim-big-seg', 'normal');
-
-        if (st.goalEnabled && !st.goalTarget) {
-            switchSettingsPane('meta');
-            $('cfg-goal-target').focus();
-            showToast('Poné un objetivo en pesos para la meta', 'info');
-            return;
-        }
 
         if (els.inputMinAmount) els.inputMinAmount.value = st.minDisplayAmount || '';
         const savedOk = persistSettings();
@@ -8546,7 +8651,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (wsGoal) obsWsSend({ type: 'GOAL_UPDATE', data: wsGoal }, only);
         if (wsSummary) obsWsSend(wsSummary, only);
         if (state.obsFocusId) setTimeout(() => obsWsSend({ type: 'FOCUS_ALERT', id: state.obsFocusId }, only), 400); // la destacada, también en la fuente que recién se conecta
-        state.donations.filter(d => !d.isRead && (!belowMin(d, state.settings.obsMinAmount) || isFeatured(d))).reverse()
+        state.donations.filter(d => !d.isRead && !d.holdUntil && (!belowMin(d, state.settings.obsMinAmount) || isFeatured(d))).reverse()
             .forEach(d => obsWsSend({ type: 'NEW_DONATION', data: Object.assign(overlayPayload(d), belowMin(d, state.settings.obsMinAmount) ? { featOnly: true } : {}) }, only));
         if (obsFilterShared) obsWsSend(Object.assign({ type: 'SET_FILTER' }, obsFilterShared), only);
     }
@@ -8717,10 +8822,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const go = (info) => {
             if (!info || !info.port || !/^[0-9a-f]{24,64}$/.test(info.token || '')) { relayStatus('err', 'No arrancó el servidor interno: reiniciá la app'); return; }
             sdRelay.info = info;
+            if (info.moved && !sdRelay.warned) { sdRelay.warned = true; showToast('⚠️ El puerto de la fuente de OBS está ocupado: el link pegado en OBS no va a andar. Cerrá el otro programa y reiniciá StreamDonations.', 'warning'); }
             let sock;
             try { sock = new WebSocket('ws://127.0.0.1:' + info.port + '/ws?k=' + info.token); } catch (e) { sdRelay.retry = setTimeout(relayConnect, 4000); return; }
             sdRelay.sock = sock;
-            sock.onopen = () => { sdRelay.ready = true; sdRelay.sentIcons = new Set(); relayStatus('ok', 'Listo: la fuente se actualiza sola'); obsWsSyncAll('relay'); };
+            sock.onopen = () => { sdRelay.ready = true; sdRelay.sentIcons = new Set(); if (info.moved) relayStatus('err', 'Puerto ocupado: cerrá el otro programa y reiniciá la app'); else relayStatus('ok', 'Listo: la fuente se actualiza sola'); obsWsSyncAll('relay'); };
             sock.onmessage = (ev) => {
                 let e; try { e = JSON.parse(ev.data); } catch (x) { return; }
                 if (!e || e.sd !== 1 || !e.msg || typeof e.msg.type !== 'string') return;
